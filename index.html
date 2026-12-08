@@ -113,10 +113,6 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
         <input id="manIn" inputmode="numeric" autocomplete="off" placeholder="GTIN・GS1文字列を手入力">
         <button>照合</button>
       </form>
-      <div class="row">
-        <button id="btnPaste">処方箋テキスト貼付</button>
-        <button id="btnDemo">デモ処方を読込</button>
-      </div>
       <div class="lastscan" id="lastScan">直近の読取はありません</div>
       <button id="btnReg" hidden>未登録の包装をこの処方の薬として登録</button>
       <div class="fin" id="finPanel" hidden>
@@ -130,7 +126,10 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
         <label><input type="checkbox" id="sVo"> 音声で読み上げ</label>
         <button id="tOk">OK音</button><button id="tNg">NG音</button><button id="tDone">完了音</button>
       </div>
-      <p class="muted" id="camNote" style="margin:0"></p>
+      <details class="more"><summary>詳細（テスト・トラブル時用）</summary>
+        <div class="row" style="margin-top:8px"><button id="btnPaste">処方箋テキスト貼付</button><button id="btnDemo">デモ処方を読込</button></div>
+        <p class="muted" id="camNote" style="margin:8px 0 0"></p>
+      </details>
     </div>
   </div>
 </section>
@@ -198,10 +197,10 @@ h2.sec{font-size:clamp(24px,4vw,32px);margin:20px 0 4px;letter-spacing:-.02em;li
 
 <section class="view" id="v-log">
   <h2 class="sec">監査履歴</h2>
-  <p class="muted" style="margin:0">全品目がOKになると自動で「完了」として記録します。途中で別の処方箋を読んだり、クリアした場合は「中断」として残します。NGの読取もすべて記録されます。この端末内にのみ保存されます（サーバー送信なし）。<b id="lCount"></b></p>
+  <p class="muted" style="margin:0">全品目がOKになると自動で「完了」として記録します。途中で別の処方箋を読んだり、クリアした場合は「中断」として残します。NGの読取もすべて記録されます。この端末内にのみ保存されます（サーバー送信なし）。行をタップすると詳細を表示します。<b id="lCount"></b></p>
   <div class="row" style="margin:12px 0;align-items:center"><button id="lCopy">CSVをコピー</button><button id="lClear">履歴を消去</button>
    <label class="field" style="flex-direction:row;align-items:center;gap:8px">写真の保存期間<select id="phDays"><option value="30">30日</option><option value="90">90日</option><option value="365">1年</option><option value="1095">3年</option><option value="0">無期限</option></select></label><span class="muted" id="phUse"></span></div>
-  <div class="scroll" style="overflow-x:auto"><table id="lTable" style="width:100%;border-collapse:collapse;font-size:14px"></table></div>
+  <ul class="loglist" id="lList"></ul>
 </section>
 </div>
 
@@ -219,6 +218,24 @@ dialog textarea{width:100%;font-size:14px}
 .pvbar button{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
 .pvbar button.pri{background:#0f7a45;border-color:#0f7a45}
 .shutter{width:76px;height:76px;border-radius:50%!important;background:#fff!important;border:6px solid rgba(255,255,255,.45)!important;box-shadow:0 0 0 3px #fff;padding:0}
+.more{font-size:14px;color:var(--sub)}
+.more summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+.loglist{list-style:none;margin:8px 0 24px;padding:0;border-top:1px solid var(--line)}
+.logrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:56px;padding:8px 4px;font-weight:400}
+.logrow:active{background:var(--panel)}
+.logrow .lt{color:var(--sub);font-size:15px}
+.logrow .lr{font-weight:700;font-size:15px;white-space:nowrap}
+.g{color:var(--ok)}.o{color:var(--warn)}
+.logrow .lp{font-size:17px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logrow .chev{color:var(--sub);font-size:22px}
+dialog h4{margin:14px 0 6px;font-size:15px}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px}
+.dl dt{color:var(--sub)}.dl dd{margin:0}
+.dlines{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.dlines div{margin-top:2px}.dlines small{display:block;color:var(--sub);font-size:13px}
+.dng{margin:0;padding-left:1.2em;color:var(--ng);font-size:14px}
+dialog{max-height:88dvh;overflow:auto}
+#dlgForm>.row:last-child{position:sticky;bottom:-16px;background:var(--bg);padding:10px 0 4px;margin-bottom:-4px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:50;max-width:90vw}
 </style>
 <dialog id="dlg"><form method="dialog" id="dlgForm">
@@ -226,7 +243,7 @@ dialog textarea{width:100%;font-size:14px}
   <p id="dlgP" class="muted" style="margin:0 0 8px"></p>
   <textarea id="dlgTa" rows="8" hidden></textarea>
   <div id="dlgBody" class="ctl"></div>
-  <div class="row" style="margin-top:12px;justify-content:flex-end"><button value="cancel">キャンセル</button><button class="pri" value="ok" id="dlgOk">OK</button></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button value="cancel" id="dlgNo">キャンセル</button><button class="pri" value="ok" id="dlgOk">OK</button></div>
 </form></dialog>
 <dialog id="pv" class="pv" aria-label="最終写真の撮影">
   <video id="pvVid" playsinline muted autoplay></video><img id="pvImg" alt="撮影した写真" hidden>
@@ -246,7 +263,7 @@ const z2h=s=>String(s??'').replace(/[０-９Ａ-Ｚａ-ｚ．]/g,c=>String.fromC
 const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600);}
-function ask(title,msg,withText,val='',html=''){return new Promise(res=>{const d=$('#dlg');$('#dlgT').textContent=title;$('#dlgP').textContent=msg||'';const ta=$('#dlgTa');ta.hidden=!withText;ta.value=val;$('#dlgBody').innerHTML=html;d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?(withText?ta.value:true):null);try{d.showModal()}catch{res(null)}});}
+function ask(title,msg,withText,val='',html='',info=false){return new Promise(res=>{const d=$('#dlg');$('#dlgNo').hidden=info;$('#dlgOk').textContent=info?'閉じる':'OK';$('#dlgP').hidden=!msg;$('#dlgT').textContent=title;$('#dlgP').textContent=msg||'';const ta=$('#dlgTa');ta.hidden=!withText;ta.value=val;$('#dlgBody').innerHTML=html;d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?(withText?ta.value:true):null);try{d.showModal()}catch{res(null)}});}
 const gtinCheck=b=>{let s=0;const r=b.split('').reverse();r.forEach((c,i)=>s+=(+c)*(i%2?1:3));return String((10-s%10)%10);};
 const normGtin=g=>{g=String(g||'').replace(/\D/g,'');if(g.length===13||g.length===12||g.length===8)g=g.padStart(14,'0');return g.length===14?g:'';};
 
@@ -391,7 +408,7 @@ async function record(result,reason=''){if(!RX)return;
  const id=Date.now();if(RX)RX.logId=id;LOG.push({id,t:stamp(),result,reason,pt:RX.pt,hosp:RX.hosp,date:RX.date,lines:RX.lines.map(l=>({rx:l.name,picks:l.picks})),ev:RX.ev});
  await kvSet('log',LOG);}
 async function forceEnd(){if(!RX||RX.done)return;const left=RX.lines.filter(l=>!l.picks.length);
- const html=`<label class="field">理由<select id="feR"><option>在庫不足・後日お渡し</option><option>疑義照会中</option><option>患者都合（受け取り辞退など）</option><option>読み取れない包装（目視で確認）</option><option>その他</option></select></label><label class="field">メモ（任意）<input id="feM" placeholder="例：残り7錠は明日お渡し"></label>`;
+ const html=`<label class="field">理由<select id="feR"><option>読み取れない包装（目視で確認）</option><option>在庫不足・後日お渡し</option><option>疑義照会中</option><option>患者都合（受け取り辞退など）</option><option>その他</option></select></label><label class="field">メモ（任意）<input id="feM" placeholder="例：残り7錠は明日お渡し"></label>`;
  const ok=await ask('監査を終了する',`未照合が${left.length}品目あります：${left.map(l=>l.name).join('、')}。未照合のまま「強制終了」として履歴に記録します。`,false,'',html);if(!ok)return;
  const reason=[$('#feR').value,$('#feM').value.trim()].filter(Boolean).join('：');
  RX.done=true;RX.forced=true;RX.doneAt=stamp();await record('強制終了',reason);render();sound('rx','監査を終了しました');show('warn','強制終了',`未照合 ${left.length}品目。理由：${reason}`,2200);last('warn',`強制終了：${reason}`);showFin();}
@@ -499,7 +516,7 @@ async function startCam(){
  if(stream)return stopCam();
  unlock();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});}
- catch(e){$('#camNote').textContent='この画面ではカメラ映像を使えません（Claude上のプレビューではカメラが禁止されています）。「写真を撮って読取」を使うか、HTMLを自前のHTTPSサーバーに置くと連続読取できます。';return;}
+ catch(e){last('warn','カメラ映像を使えません。「写真を撮って読取」を使うか、設定でカメラを許可してください');return;}
  const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;$('#camIdle').hidden=true;await v.play();$('#btnCam').textContent='カメラ停止';
  const tick=async()=>{if(!stream)return;if(!busy&&!pvOpen&&v.videoWidth){busy=true;const w=v.videoWidth,h=v.videoHeight,cw=Math.round(w*.8),ch=Math.round(h*.6);cv.width=cw;cv.height=ch;cx.drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);try{handle(await decodeSrc(cx.getImageData(0,0,cw,ch)))}catch{}busy=false;}loop=setTimeout(tick,120);};tick();}
 function stopCam(){clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;$('#btnCam').textContent='カメラで連続読取';}
@@ -534,9 +551,15 @@ let LOG=[];
 function logLines(r){if(!r.lines)return (r.items||[]).map(x=>esc(x)).join('<br>');
  return r.lines.map(l=>`${esc(l.rx)} → ${l.picks.length?l.picks.map(p=>`${esc(p.name)}${p.lot?' Lot '+esc(p.lot):''}${p.exp?' 期限 '+esc(p.exp):''}`).join('／'):'<span style="color:var(--warn)">未照合</span>'}`).join('<br>')+
  (r.ev&&r.ev.length?'<br>'+r.ev.map(e=>`<span style="color:var(--ng)">NG ${esc(e.t.slice(11))} ${esc(e.type)}：${esc(e.name||e.gtin)}</span>`).join('<br>'):'');}
-function renderLog(){const t=$('#lTable');$('#lCount').textContent=`${LOG.length}件`;
- t.innerHTML='<tr><th>日時</th><th>結果</th><th>患者</th><th>内容</th><th>最終写真</th></tr>'+(LOG.length?LOG.slice().reverse().map(r=>`<tr><td class="num">${esc(r.t)}</td><td style="color:${(r.result||'完了')==='完了'?'var(--ok)':'var(--warn)'};font-weight:700">${esc(r.result||'完了')}${r.reason?`<div style="font-weight:400;font-size:13px">${esc(r.reason)}</div>`:''}</td><td>${esc(r.pt)}</td><td>${logLines(r)}</td><td>${r.photo?`<button class="thumb" data-ph="${r.id}" aria-label="写真を表示"><img alt="" data-src="${r.id}"></button>`:r.id?`<button class="addph" data-add="${r.id}">${r.photoGone?'期限で削除済<br>':''}写真を追加</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">まだ記録がありません</td></tr>');
- t.querySelectorAll('img[data-src]').forEach(im=>kvGet(phKey(+im.dataset.src)).then(d=>{if(d)im.src=d}));showUsage();}
+function renderLog(){const t=$('#lList');$('#lCount').textContent=`（${LOG.length}件）`;
+ t.innerHTML=LOG.length?LOG.slice().reverse().map(r=>{const res=r.result||'完了';return `<li><button class="logrow" data-id="${r.id}"><span class="lt num">${esc(String(r.t).slice(5).replace('-','/'))}</span><span class="lr ${res==='完了'?'g':'o'}">${esc(res)}</span><span class="lp">${esc(r.pt||'—')}</span><span class="chev" aria-hidden="true">›</span></button></li>`;}).join(''):'<li class="muted" style="padding:16px 0">まだ記録がありません</li>';showUsage();}
+function logDetail(r){const res=r.result||'完了';
+ const info=[['日時',r.t],['結果',res+(r.reason?'（'+r.reason+'）':'')],['患者',r.pt],['交付日',r.date?fmtD(r.date):''],['医療機関',r.hosp]].filter(x=>x[1]);
+ let h=`<dl class="dl">${info.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><h4>照合内容</h4>`;
+ h+=r.lines?`<ol class="dlines">${r.lines.map(l=>`<li><b>${esc(l.rx)}</b>${l.picks.length?l.picks.map(p=>`<div class="g">✓ ${esc(p.name)}<small>${esc(KIND[p.kind]||'')}${p.lot?'　Lot '+esc(p.lot):''}${p.exp?'　期限 '+esc(p.exp):''}${p.t?'　'+esc(p.t.slice(11)):''}</small></div>`).join(''):'<div class="o">未照合</div>'}</li>`).join('')}</ol>`:(r.items||[]).map(esc).join('<br>');
+ if(r.ev&&r.ev.length)h+=`<h4>NGの読取（${r.ev.length}件）</h4><ul class="dng">${r.ev.map(e=>`<li>${esc(String(e.t).slice(11))}　${esc(e.type)}：${esc(e.name||e.gtin)}</li>`).join('')}</ul>`;
+ h+='<h4>最終写真</h4>'+(r.photo?`<img id="dPh" alt="最終写真" style="width:100%;border-radius:8px"><div class="row"><button type="button" id="phShare">共有・保存</button><button type="button" id="phRe">撮り直す</button></div><p class="muted" style="margin:0">画像を長押しすると「写真に追加」で保存できます</p>`:`<p class="muted" style="margin:0">${r.photoGone?'保存期間を過ぎたため削除済み':'写真なし'}</p><div class="row"><button type="button" id="phRe">撮影して追加</button><button type="button" id="phAdd">写真を選んで追加</button></div>`);
+ return h;}
 const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
 const toCsv=()=>['日時,結果,患者,交付日,医療機関,処方薬,調剤品,判定,GTIN,ロット,期限'].concat(LOG.flatMap(r=>{const h=[r.t,(r.result||'完了')+(r.reason?'（'+r.reason+'）':''),r.pt,r.date||'',r.hosp||''];
  if(!r.lines)return (r.items||[]).map(x=>[...h,x,'','','','',''].map(q).join(','));
@@ -555,11 +578,11 @@ $('#pvAlt').onclick=()=>{closePV();$('#finPick').click();};
 $('#pv').addEventListener('cancel',e=>{e.preventDefault();closePV();});
 $('#finFile').onclick=()=>{if(RX&&RX.logId){phTarget=RX.logId;$('#finPick').click()}};
 for(const id of ['#finIn','#finPick'])$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!phTarget)return;try{await attachPhoto(phTarget,await fileToJpeg(f))}catch(err){toast(err.message)}};
-$('#lTable').onclick=async e=>{const a=e.target.closest('[data-add]');if(a){phTarget=+a.dataset.add;$('#finPick').click();return;}
- const b=e.target.closest('[data-ph]');if(!b)return;const id=+b.dataset.ph;viewId=id;const d=await kvGet(phKey(id));if(!d)return toast('写真が見つかりません');const r=LOG.find(x=>x.id===id);
- const ok=await ask('最終写真',`${r?r.t+'　'+(r.pt||''):''}　画像を長押しすると「写真に追加」で保存できます`,false,'',`<img src="${d}" alt="最終写真" style="width:100%;border-radius:8px"><button type="button" id="phShare">共有・保存</button><button type="button" id="phRe">撮り直す（差し替え）</button>`);};
+$('#lList').onclick=async e=>{const b=e.target.closest('.logrow');if(!b)return;const r=LOG.find(x=>String(x.id)===b.dataset.id);if(!r)return;viewId=r.id;
+ const p=ask('監査記録','',false,'',logDetail(r),true);if(r.photo)kvGet(phKey(r.id)).then(d=>{const im=$('#dPh');if(im&&d)im.src=d;});await p;};
 document.addEventListener('click',async e=>{if(e.target.id==='phShare'){const im=$('#dlgBody img');try{const bl=await (await fetch(im.src)).blob();const f=new File([bl],'監査写真.jpg',{type:'image/jpeg'});await navigator.share({files:[f]});}catch{toast('画像を長押しして保存してください')}}
- if(e.target.id==='phRe'&&viewId){$('#dlg').close();openPV(viewId);}});
+ if(e.target.id==='phRe'&&viewId){$('#dlg').close();openPV(viewId);}
+ if(e.target.id==='phAdd'&&viewId){$('#dlg').close();phTarget=viewId;$('#finPick').click();}});
 $('#phDays').onchange=async e=>{await kvSet('phDays',+e.target.value);await prunePhotos();renderLog();toast('保存期間を変更しました')};
 $('#sFx').onchange=e=>{SET.fx=e.target.checked;kvSet('snd',SET)};$('#sVo').onchange=e=>{SET.voice=e.target.checked;kvSet('snd',SET);unlock.done=false;unlock()};
 $('#tOk').onclick=()=>{unlock();sound('ok','オーケー')};$('#tNg').onclick=()=>{unlock();sound('ng','処方外です')};$('#tDone').onclick=()=>{unlock();sound('done','監査完了')};
@@ -604,7 +627,7 @@ $('#btnReg').onclick=async()=>{const p=pendReg;if(!p||!RX)return;
 (async()=>{
  let m=null;try{const p=await kvGet('masterP');if(p)m=unpackM(p);}catch{}if(!m){const o=await kvGet('master');if(Array.isArray(o)&&o.length)m=o;}BASE=m&&m.length?m:SAMPLE;if(BASE!==SAMPLE)$('#mSave').textContent=`✓ 端末に保存されたマスタを読み込みました（${BASE.length.toLocaleString()}行）`;
  if(!idb)$('#mSave').textContent='⚠ この画面ではデータを保存できません（プライベートブラウズ等）。通常のタブかホーム画面のアプリで開いてください';USER=(await kvGet('user'))||[];index();
- LOG=(await kvGet('log'))||[];Object.assign(SET,(await kvGet('snd'))||{});$('#sFx').checked=SET.fx;$('#sVo').checked=SET.voice;await prunePhotos();
+ LOG=(await kvGet('log'))||[];LOG.forEach((r,i)=>{if(!r.id)r.id=i+1;});Object.assign(SET,(await kvGet('snd'))||{});$('#sFx').checked=SET.fx;$('#sVo').checked=SET.voice;await prunePhotos();
  const saved=await kvGet('rx');
  if(saved&&saved.lines){RX=saved;RX.ev=RX.ev||[];RX.lines.forEach(l=>l.picks=(l.picks||[]).filter(p=>!p.ng));render();}
  else if(saved===null){render();}
