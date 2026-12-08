@@ -43,7 +43,6 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
   <h1>調剤監査スキャナ</h1>
   <nav id="tabs">
     <button data-v="audit" aria-current="true">監査</button>
-    <button data-v="count">錠数</button>
     <button data-v="master">マスタ</button>
     <button data-v="log">履歴</button>
   </nav>
@@ -56,6 +55,7 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 .rx .meta{grid-column:1/-1;color:var(--sub);font-size:14px}
 .rx .prog{align-self:end;text-align:right;font-size:clamp(28px,6vw,44px);font-weight:700;line-height:1}
 .rx .prog small{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+.rx .prog.done{color:var(--ok);font-size:clamp(24px,5vw,34px)}
 .scan{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:16px 0}
 @media(max-width:700px){.scan{grid-template-columns:minmax(0,1fr)}}
 .cam{position:relative;aspect-ratio:4/3;background:#0b1116;border-radius:14px;overflow:hidden;display:grid;place-items:center}
@@ -74,7 +74,17 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 .manual{display:flex;gap:8px}
 .manual input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
 .lastscan{border-left:4px solid var(--line);padding:8px 12px;background:var(--panel);border-radius:0 10px 10px 0;font-size:14px}
-.lastscan.ok{border-color:var(--ok)}.lastscan.ng{border-color:var(--ng)}.lastscan.warn{border-color:var(--warn)}
+.lastscan.ok{border-color:var(--ok)}
+.fin{border:2px solid var(--ok);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.fin b{color:var(--ok);font-size:17px}
+.fin img{width:100%;border-radius:8px;max-height:260px;object-fit:cover}
+.snd{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
+.snd label{display:flex;gap:6px;align-items:center;min-height:36px}
+.snd input{width:20px;height:20px;accent-color:var(--brand)}
+.snd button{min-height:36px;padding:4px 10px;font-size:14px}
+.thumb{padding:0;border:0;background:none;min-height:0}
+.thumb img{width:72px;height:54px;object-fit:cover;border-radius:6px;display:block}
+.addph{min-height:36px;font-size:13px;padding:4px 8px}.lastscan.ng{border-color:var(--ng)}.lastscan.warn{border-color:var(--warn)}
 </style>
 <main class="wrap">
 <section class="view on" id="v-audit">
@@ -107,6 +117,17 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
       </div>
       <div class="lastscan" id="lastScan">直近の読取はありません</div>
       <button id="btnReg" hidden>未登録の包装をこの処方の薬として登録</button>
+      <div class="fin" id="finPanel" hidden>
+        <b>最終写真</b><span id="finMsg" class="muted"></span>
+        <img id="finImg" alt="最終写真" hidden>
+        <div class="row"><button class="pri" id="finShot">最終写真を撮る</button><button id="finFile">写真を選ぶ</button></div>
+        <input type="file" id="finIn" accept="image/*" capture="environment" hidden><input type="file" id="finPick" accept="image/*" hidden>
+      </div>
+      <div class="snd">
+        <label><input type="checkbox" id="sFx" checked> 効果音</label>
+        <label><input type="checkbox" id="sVo"> 音声で読み上げ</label>
+        <button id="tOk">OK音</button><button id="tNg">NG音</button><button id="tDone">完了音</button>
+      </div>
       <p class="muted" id="camNote" style="margin:0"></p>
     </div>
   </div>
@@ -121,7 +142,10 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 .ln h3{margin:0;font-size:17px;line-height:1.35}
 .ln .sub{font-size:13px;color:var(--sub)}
 .ln .flag{display:inline-block;font-size:12px;border:1px solid var(--ng);color:var(--ng);border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:2px;white-space:nowrap}
-.ln .qty{text-align:right;font-size:22px;font-weight:700;line-height:1.1}
+.ln .qty{text-align:right;font-size:16px;font-weight:700;line-height:1.1;color:var(--sub);white-space:nowrap}
+.ln.ok .qty{color:var(--ok)}
+.ln.ok h3{color:var(--ok)}
+.ln.ok{background:color-mix(in srgb,var(--ok) 7%,transparent)}
 .ln .qty small{font-size:13px;font-weight:400;color:var(--sub)}
 .meter{grid-column:2/-1;height:8px;background:var(--panel);border-radius:4px;overflow:hidden}
 .meter i{display:block;height:100%;background:var(--warn);border-radius:4px}
@@ -135,7 +159,7 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 </style>
 <div class="wrap" id="auditLines">
   <ul class="lines" id="lines"></ul>
-  <div class="donebar"><span id="doneMsg">全行がOKになると監査完了できます</span><button id="btnReset">クリア</button><button class="pri" id="btnDone" disabled>監査完了</button></div>
+  <div class="donebar"><span id="doneMsg">処方箋QRを読み取ってください</span><button id="btnReset">処方をクリア</button></div>
 </div>
 
 <style>
@@ -150,25 +174,10 @@ input[type=range]{accent-color:var(--brand);min-height:30px}
 h2.sec{font-size:clamp(24px,4vw,32px);margin:20px 0 4px;letter-spacing:-.02em;line-height:1.15}
 </style>
 <div class="wrap">
-<section class="view" id="v-count">
-  <h2 class="sec">バラ錠の写真カウント</h2>
-  <p class="muted" style="margin:0">黒いトレーに錠剤を重ならないよう広げ、真上から撮影。端数（PTPを切った残り）の確認用です。実験機能。</p>
-  <div class="two">
-    <div class="pc"><canvas id="pcCanvas"></canvas></div>
-    <div class="ctl">
-      <div><div class="big num" id="pcCount">–</div><div class="muted" id="pcInfo">サンプル画像（合成）で動作中</div></div>
-      <div class="row"><button class="pri" id="pcShoot">撮影して数える</button><input type="file" id="pcIn" accept="image/*" capture="environment" hidden></div>
-      <label class="field">感度 <input type="range" id="pcSens" min="0.5" max="1.6" step="0.05" value="1"></label>
-      <div class="row"><button id="pcMinus">−1 補正</button><button id="pcPlus">＋1 補正</button></div>
-      <label class="field">加算先の処方行<select id="pcTarget"></select></label>
-      <button id="pcApply">この数を処方行に加算</button>
-    </div>
-  </div>
-</section>
-
 <section class="view" id="v-master">
   <h2 class="sec">取扱品目マスタ</h2>
   <p class="muted" style="margin:0" id="mStat"></p>
+  <p style="margin:4px 0 0;font-size:14px;font-weight:500" id="mSave"></p>
   <div class="two">
     <div class="ctl">
       <div class="row"><button class="pri" id="mImport">ファイルを取り込む</button><input type="file" id="mFile" accept=".csv,.txt,text/csv,text/plain" hidden><button id="mSample">サンプルに戻す</button></div>
@@ -187,8 +196,9 @@ h2.sec{font-size:clamp(24px,4vw,32px);margin:20px 0 4px;letter-spacing:-.02em;li
 
 <section class="view" id="v-log">
   <h2 class="sec">監査履歴</h2>
-  <p class="muted" style="margin:0">この端末内にのみ保存されます（サーバー送信なし）。</p>
-  <div class="row" style="margin:12px 0"><button id="lCopy">CSVをコピー</button><button id="lClear">履歴を消去</button></div>
+  <p class="muted" style="margin:0">全品目がOKになると自動で「完了」として記録します。途中で別の処方箋を読んだり、クリアした場合は「中断」として残します。NGの読取もすべて記録されます。この端末内にのみ保存されます（サーバー送信なし）。<b id="lCount"></b></p>
+  <div class="row" style="margin:12px 0;align-items:center"><button id="lCopy">CSVをコピー</button><button id="lClear">履歴を消去</button>
+   <label class="field" style="flex-direction:row;align-items:center;gap:8px">写真の保存期間<select id="phDays"><option value="30">30日</option><option value="90">90日</option><option value="365">1年</option><option value="1095">3年</option><option value="0">無期限</option></select></label><span class="muted" id="phUse"></span></div>
   <div class="scroll" style="overflow-x:auto"><table id="lTable" style="width:100%;border-collapse:collapse;font-size:14px"></table></div>
 </section>
 </div>
@@ -227,7 +237,14 @@ const normGtin=g=>{g=String(g||'').replace(/\D/g,'');if(g.length===13||g.length=
 const mem={};let idb=null;
 const dbp=new Promise(r=>{try{const q=indexedDB.open('rxaudit',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{idb=q.result;r()};q.onerror=()=>r();}catch{r()}});
 async function kvGet(k){await dbp;if(!idb)return mem[k];return new Promise(r=>{try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(mem[k]);}catch{r(mem[k])}});}
-async function kvSet(k,v){mem[k]=v;await dbp;if(!idb)return;try{idb.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch{}}
+function kvSet(k,v){mem[k]=v;return dbp.then(()=>new Promise(r=>{if(!idb)return r(false);try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false);}catch{r(false)}}));}
+const MF=['g','n','yj','yk','rc','hot','q','u','k'];
+const packM=a=>JSON.stringify(a.map(it=>MF.map(f=>it[f]??'')));
+const unpackM=s=>JSON.parse(s).map(r=>Object.fromEntries(MF.map((f,i)=>[f,f==='q'?+r[i]||0:r[i]])));
+async function saveMaster(){if(BASE===SAMPLE){await kvSet('masterP',null);return true;}
+ try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch{}
+ const ok=await kvSet('masterP',packM(BASE));let n=0;try{const back=await kvGet('masterP');n=back?JSON.parse(back).length:0;}catch{}
+ const good=ok&&n===BASE.length;$('#mSave').textContent=good?`✓ この端末に保存済み（${n.toLocaleString()}行）。閉じても消えません`:'⚠ 端末への保存に失敗しました（プライベートブラウズ、またはストレージ不足の可能性）';$('#mSave').style.color=good?'var(--ok)':'var(--ng)';return good;}
 
 /* ========== マスタ ========== */
 /* item: {g:GTIN14, n:販売名, yj, yk:薬価基準コード, rc:レセ電, hot, q:このGTINの入数, u:単位, k:照合キー(任意)} */
@@ -253,7 +270,7 @@ const keyOf=it=>it.k||(it.yk||it.yj||'').slice(0,9);
 
 function parseCSV(t){const tab=!t.slice(0,2000).includes(',')&&t.slice(0,2000).includes('\t');const sep=tab?'\t':',';const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"'&&f==='')q=true;else if(c===sep){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()));}
 function decodeText(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^﻿/,'')}catch{return new TextDecoder('shift_jis').decode(buf)}}
-const FIELDS=[['g0','GTIN 調剤包装（PTPシート）'],['q0','入数 調剤包装（1シートの錠数）'],['g1','GTIN 販売包装（箱）'],['q1','入数 販売包装（1箱の錠数）'],['g2','GTIN 元梱'],['n','販売名'],['yj','YJコード'],['yk','薬価基準収載医薬品コード'],['rc','レセ電コード'],['hot','HOTコード'],['k','照合キー（任意）']];
+const FIELDS=[['g0','GTIN 調剤包装（PTPシート）'],['g1','GTIN 販売包装（箱）'],['g2','GTIN 元梱'],['n','販売名'],['yj','YJコード'],['yk','薬価基準収載医薬品コード'],['rc','レセ電コード'],['hot','HOTコード'],['k','照合キー（任意）']];
 const looksG=v=>/^(\(01\))?[0-2]\d{13}$/.test(v),looksYJ=v=>/^\d{4}[0-9A-Z]{8}$/.test(v)&&/[A-Z]/.test(v),looksRc=v=>/^6\d{8}$/.test(v),looksHot=v=>/^\d{13}$/.test(v)&&!/^4[59]/.test(v);
 function sniff(rows){
  const first=rows[0].map(x=>z2h(x).trim());const hasHead=!first.some(v=>looksG(v)||looksYJ(v)||looksRc(v));
@@ -326,62 +343,83 @@ function parseGS1(raw){let s=String(raw).replace(/^\](C1|e0|d2|Q3|C0)/,'').repla
  if(!o['01']){const d=s.replace(/\D/g,'');if([8,12,13,14].includes(d.length))o['01']=normGtin(d);}
  return o['01']?{gtin:o['01'],exp:o['17'],lot:o['10']}:null;}
 
-/* ========== 監査状態 ========== */
+/* ========== 監査状態（品目が合えばOK。全行OKで自動的に監査完了＋履歴保存） ========== */
 let RX=null,pendReg=null;const seen=new Map();
-function lineState(l){const n=count(l);if(l.picks.some(p=>p.ng))return 'ng';if(!n)return 'pending';if(Math.abs(n-l.exp)<1e-6)return 'ok';return n>l.exp?'over':'partial';}
-const count=l=>l.picks.reduce((s,p)=>s+(p.ng?0:p.q),0)+l.adj;
+const KIND={same:'処方と同一品',generic:'一般名処方の該当品',equiv:'同成分・同規格（銘柄変更）'};
+const lineState=l=>l.picks.length?'ok':'pending';
 function render(){
- const box=$('#lines');
- if(!RX){box.innerHTML='';$('#rxPatient').textContent='処方箋未読込';$('#rxMeta').textContent='処方箋のQRコードを読み取ると、ここに処方内容が並びます。';$('#rxProg').innerHTML='0/0<small>行 照合済</small>';$('#btnDone').disabled=true;fillTarget();return;}
+ const box=$('#lines'),bar=$('#rxProg');
+ if(!RX){box.innerHTML='';$('#rxPatient').textContent='処方箋未読込';$('#rxMeta').textContent='処方箋のQRコードを読み取ると、ここに処方内容が並びます。';bar.className='prog num';bar.innerHTML='0/0<small>品目 照合済</small>';$('#doneMsg').textContent='処方箋QRを読み取ってください';return;}
  const st=RX.lines.map(lineState),ok=st.filter(s=>s==='ok').length;
  $('#rxPatient').textContent=(RX.pt||'患者名なし')+' 様';
  $('#rxMeta').textContent=[RX.hosp,RX.doc&&('医師 '+RX.doc),RX.date&&('交付 '+fmtD(RX.date)),RX.ver,RX.note].filter(Boolean).join('　');
- $('#rxProg').innerHTML=`${ok}/${RX.lines.length}<small>行 照合済</small>`;
- box.innerHTML=RX.lines.map((l,i)=>{const s=st[i],n=count(l),pct=l.exp?Math.min(100,n/l.exp*100):0;
+ bar.className='prog num'+(RX.done?' done':'');bar.innerHTML=RX.done?'監査完了<small>'+esc(RX.doneAt.slice(11))+' 記録済</small>':`${ok}/${RX.lines.length}<small>品目 照合済</small>`;
+ box.innerHTML=RX.lines.map((l,i)=>{const s=st[i];
   const flags=[l.generic?'<span class="flag" style="border-color:var(--brand);color:var(--brand)">一般名</span>':'',...l.sup.filter(x=>SUP[x.t]).map(x=>`<span class="flag">${esc(SUP[x.t])}</span>`),l.unresolved?'<span class="flag">マスタ未対応コード</span>':''].join('');
-  return `<li class="ln ${s}"><div class="st">${{ok:'✓',ng:'×',over:'!',partial:'…',pending:i+1}[s]}</div>
+  return `<li class="ln ${s}"><div class="st">${s==='ok'?'✓':i+1}</div>
   <div><h3>${esc(l.name)}${flags}</h3><div class="sub">Rp${esc(l.rp)} ${esc(FORM[l.form]||'')}・${esc(l.usage)}　${esc(fmtN(l.dose))}${esc(l.unit)}${[1,2,4].includes(l.form)?` × ${esc(l.days)}${l.form===2?'回':'日'}`:''}</div></div>
-  <div class="qty num">${esc(fmtN(n))}<small> / ${esc(fmtN(l.exp))}${esc(l.unit)}</small></div>
-  <div class="meter"><i style="width:${pct}%"></i></div>
-  ${l.picks.length?`<div class="picks">${l.picks.map(p=>`<div><span style="color:${p.ng?'var(--ng)':'inherit'}">${esc(p.name)}${p.lot?`　Lot ${esc(p.lot)}`:''}${p.exp?`　期限 ${esc(p.exp)}`:''}</span><span class="num">${p.ng?'NG':'+'+esc(fmtN(p.q))}</span></div>`).join('')}</div>`:''}
-  <div class="adj"><button data-a="-1" data-i="${i}">バラ −1</button><button data-a="1" data-i="${i}">バラ ＋1</button><button data-a="undo" data-i="${i}">最後の読取を取消</button></div></li>`;}).join('');
- const all=st.every(s=>s==='ok');$('#btnDone').disabled=!all;
- $('#doneMsg').textContent=all?'全行OK。監査完了を押して記録します':st.some(s=>s==='ng'||s==='over')?'NG・過剰の行があります。取消して入れ替えてください':'全行がOKになると監査完了できます';
- fillTarget();save();}
+  <div class="qty">${s==='ok'?'OK':'未照合'}</div>
+  ${l.picks.length?`<div class="picks">${l.picks.map(p=>`<div><span>${esc(p.name)}${p.lot?`　Lot ${esc(p.lot)}`:''}${p.exp?`　期限 ${esc(p.exp)}`:''}</span><span>${esc(KIND[p.kind]||'')}</span></div>`).join('')}</div>`:''}
+  ${l.picks.length&&!RX.done?`<div class="adj"><button data-a="undo" data-i="${i}">この照合を取消</button></div>`:''}</li>`;}).join('');
+ const ng=RX.ev.length;
+ $('#doneMsg').textContent=RX.done?'監査完了・履歴に記録しました。次の処方箋QRを読んでください':`あと ${RX.lines.length-ok} 品目${ng?`　（NG ${ng}件を記録中）`:''}`;
+ save();showFin();}
 const fmtN=n=>Number.isInteger(n)?String(n):String(+n.toFixed(3));
 const fmtD=d=>/^\d{8}$/.test(d)?`${d.slice(0,4)}/${d.slice(4,6)}/${d.slice(6)}`:d;
 function save(){kvSet('rx',RX)}
+/* 履歴に1件書く（完了 or 中断） */
+async function record(result){if(!RX)return;
+ const id=Date.now();if(RX)RX.logId=id;LOG.push({id,t:stamp(),result,pt:RX.pt,hosp:RX.hosp,date:RX.date,lines:RX.lines.map(l=>({rx:l.name,picks:l.picks})),ev:RX.ev});
+ await kvSet('log',LOG);}
+async function complete(){RX.done=true;RX.doneAt=stamp();await record('完了');render();sound('done','監査完了。写真を撮ってください');show('ok','監査完了',`${RX.pt||''} 様　${RX.lines.length}品目すべて照合OK。履歴に記録しました`,2600);last('ok',`監査完了：${RX.pt||''} ${RX.lines.length}品目（履歴に記録）`);showFin();}
 let lastRxText='';
-function loadRx(text,note=''){if(text===lastRxText&&RX)return;
- try{const rx=parseRx(text);lastRxText=text;
-  if(RX&&RX.pt===rx.pt&&RX.date===rx.date){for(const l of rx.lines){const o=RX.lines.find(x=>x.rp===l.rp&&x.seq===l.seq&&x.code===l.code);if(o){l.picks=o.picks;l.adj=o.adj;}}}else seen.clear();
-  rx.note=note;RX=rx;render();show('ok','処方箋OK',`${rx.lines.length}品目${note?'（'+note+'）':''}`);last('ok',`処方箋読込：${rx.pt||''} ${rx.lines.length}品目${note?'　'+note:''}`);}
+async function loadRx(text,note=''){if(text===lastRxText&&RX)return;
+ try{const rx=parseRx(text);rx.ev=[];lastRxText=text;
+  if(RX&&!RX.done&&RX.pt===rx.pt&&RX.date===rx.date){for(const l of rx.lines){const o=RX.lines.find(x=>x.rp===l.rp&&x.seq===l.seq&&x.code===l.code);if(o)l.picks=o.picks;}rx.ev=RX.ev;}
+  else{if(RX&&!RX.done&&(RX.lines.some(l=>l.picks.length)||RX.ev.length))await record('中断');seen.clear();}
+  rx.note=note;RX=rx;render();sound('rx');show('ok','処方箋OK',`${rx.lines.length}品目${note?'（'+note+'）':''}`);last('ok',`処方箋読込：${rx.pt||''} ${rx.lines.length}品目${note?'　'+note:''}`);}
  catch(e){show('ng','読取エラー',e.message);last('ng',e.message)}}
 
 /* 薬品の照合判定 */
+function ngEv(type,p,name){RX.ev.push({t:stamp(),type,name:name||'',gtin:p.gtin,lot:p.lot||'',exp:p.exp?`20${p.exp.slice(0,2)}/${p.exp.slice(2,4)}`:''});render();}
 function judge(code){
  const p=parseGS1(code);if(!p)return show('warn','不明コード',String(code).slice(0,40));
  if(!RX)return show('warn','先に処方箋',`処方箋QRを先に読んでください（GTIN ${p.gtin}）`);
- const k=p.gtin+(p.lot||''),now=Date.now();if(now-(seen.get(k)||0)<1500)return;seen.set(k,now);
+ if(RX.done)return show('warn','監査完了済み','次の処方箋QRを読んでください');
+ const k=p.gtin+(p.lot||''),now=Date.now();if(now-(seen.get(k)||0)<2000)return;seen.set(k,now);
  const it=IX.g.get(p.gtin);
- if(!it){beep(false);show('ng','未登録品',`GTIN ${p.gtin} はマスタにありません`);pendReg=p;const b=$('#btnReg');b.hidden=false;b.textContent=`未登録 ${p.gtin} を処方の薬として登録`;return last('ng',`未登録 GTIN ${p.gtin}`);}
+ if(!it){sound('ng','未登録です');show('ng','未登録品',`GTIN ${p.gtin} はマスタにありません`);ngEv('未登録',p);pendReg=p;const b=$('#btnReg');b.hidden=false;b.textContent=`未登録 ${p.gtin} を処方の薬として登録`;return last('ng',`未登録 GTIN ${p.gtin}`);}
  const ik=keyOf(it);let hit=null,kind='';
  for(const l of RX.lines){const ex=l.ref&&(l.ref.yj===it.yj&&it.yj||l.ref.rc===it.rc&&it.rc);if(ex){hit=l;kind='same';break;}}
  if(!hit)for(const l of RX.lines){if(l.key&&l.key===ik){hit=l;kind=l.generic?'generic':'equiv';break;}}
  const expd=p.exp&&+('20'+p.exp.slice(0,4)+(p.exp.slice(4)==='00'?'31':p.exp.slice(4)))<today();
- const pick={name:it.n,gtin:p.gtin,lot:p.lot||'',exp:p.exp?`20${p.exp.slice(0,2)}/${p.exp.slice(2,4)}`:'',q:it.q||1,ng:false};
- if(!hit){beep(false);show('ng','処方外',`${it.n} は処方にありません`);return last('ng',`処方外：${it.n}`);}
- if(kind==='equiv'&&hit.noSub){pick.ng=true;hit.picks.push(pick);render();beep(false);show('ng','変更不可',`${hit.name} は変更不可。${it.n} は使えません`);return last('ng',`変更不可違反：${it.n}`);}
- if(expd){pick.ng=true;hit.picks.push(pick);render();beep(false);show('ng','期限切れ',`${it.n}　期限 ${pick.exp}`);return last('ng',`期限切れ：${it.n}`);}
- hit.picks.push(pick);render();beep(true);
- const msg={same:'処方と同一品',generic:'一般名処方の該当品',equiv:'同成分・同規格（銘柄変更）'}[kind];
- const n=count(hit);show(n>hit.exp?'ng':'ok',n>hit.exp?'数量過剰':'OK',`${it.n}　${msg}　${fmtN(n)}/${fmtN(hit.exp)}${hit.unit}${it.q?'':'（入数未登録：1で加算）'}`);
- last(kind==='same'?'ok':'warn',`${msg}：${it.n} +${fmtN(pick.q)}`);}
+ if(!hit){sound('ng','処方外です');show('ng','処方外',`${it.n} は処方にありません`);ngEv('処方外',p,it.n);return last('ng',`処方外：${it.n}`);}
+ if(kind==='equiv'&&hit.noSub){sound('ng','変更不可です');show('ng','変更不可',`${hit.name} は変更不可。${it.n} は使えません`);ngEv('変更不可違反',p,it.n);return last('ng',`変更不可違反：${it.n}`);}
+ if(expd){sound('ng','期限切れです');show('ng','期限切れ',`${it.n}　期限 20${p.exp.slice(0,2)}/${p.exp.slice(2,4)}`);ngEv('期限切れ',p,it.n);return last('ng',`期限切れ：${it.n}`);}
+ const dup=hit.picks.some(x=>x.gtin===p.gtin&&x.lot===(p.lot||''));
+ if(!dup)hit.picks.push({t:stamp(),name:it.n,gtin:p.gtin,lot:p.lot||'',exp:p.exp?`20${p.exp.slice(0,2)}/${p.exp.slice(2,4)}`:'',kind});
+ const left=RX.lines.filter(l=>!l.picks.length).length;
+ if(!left)return complete();
+ render();sound('ok','オーケー');show('ok','OK',`${it.n}　${KIND[kind]}　あと${left}品目`);
+ last(kind==='same'?'ok':'warn',`${KIND[kind]}：${it.n}`);}
 
 /* 表示・音 */
-function show(kind,big,small){const v=$('#verdict');v.className='verdict show';v.style.background=`color-mix(in srgb,var(--${kind}) 92%,transparent)`;$('#vBig').textContent=big;$('#vSmall').textContent=small;clearTimeout(show.h);show.h=setTimeout(()=>v.className='verdict',kind==='ok'?900:2200);}
+function show(kind,big,small,ms){const v=$('#verdict');v.className='verdict show';v.style.background=`color-mix(in srgb,var(--${kind}) 100%,transparent)`;$('#vBig').textContent=big;$('#vSmall').textContent=small;clearTimeout(show.h);show.h=setTimeout(()=>v.className='verdict',ms||(kind==='ok'?900:2200));}
 function last(kind,msg){const e=$('#lastScan');e.className='lastscan '+kind;e.textContent=stamp().slice(11)+'　'+msg;}
-let ac=null;function beep(ok){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?1320:220;o.type=ok?'sine':'square';g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+(ok?.12:.5));}catch{}try{navigator.vibrate&&navigator.vibrate(ok?60:[200,80,200])}catch{}}
+/* ========== 音（OK・NG・完了で別の音。iPhoneの消音スイッチ対策込み） ========== */
+let ac=null;const SET={fx:true,voice:false};
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}}if(ac&&ac.state!=='running'){try{ac.resume()}catch{}}return ac;}
+function unlock(){const a=audio();if(!a||unlock.done)return;try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);unlock.done=true;}catch{}try{if(SET.voice&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}}catch{}}
+document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac)try{ac.resume()}catch{}});
+function tone(seq,type,vol){const a=audio();if(!a)return;let t=a.currentTime+.02;for(const [f,d] of seq){if(f){const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.setValueAtTime(vol,t+d-.03);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02);}t+=d+.02;}}
+const SND={
+ ok:()=>tone([[1046.5,.08],[1568,.18]],'sine',.55),               /* ピポッ（高い2音・上がる） */
+ ng:()=>tone([[155,.5]],'square',.28),                            /* ブーッ（低い濁った音を1回） */
+ done:()=>tone([[1046.5,.11],[1318.5,.11],[1568,.11],[2093,.4]],'sine',.55), /* ピロリロリーン（4音） */
+ rx:()=>tone([[880,.07],[1174.7,.12]],'triangle',.45)};             /* 処方箋読込 */
+function sound(kind,say){if(SET.fx)SND[kind]?.();try{navigator.vibrate&&navigator.vibrate(kind==='ng'?300:60)}catch{}
+ if(SET.voice&&say&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(say);u.lang='ja-JP';u.rate=1.15;setTimeout(()=>speechSynthesis.speak(u),kind==='ng'?550:250);}catch{}}}
 
 /* ========== バーコード読取（zxing-wasm／wasm同梱でオフライン動作） ========== */
 const FMT=['QRCode','DataBar','DataBarLtd','DataBarExp','Code128','EAN13'];
@@ -415,60 +453,68 @@ async function decodeSrc(src){await zx();return ZXingWASM.readBarcodes(src,{form
 let stream=null,busy=false,loop=0;const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
 async function startCam(){
  if(stream)return stopCam();
- try{ac=ac||new AudioContext()}catch{}
+ unlock();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});}
  catch(e){$('#camNote').textContent='この画面ではカメラ映像を使えません（Claude上のプレビューではカメラが禁止されています）。「写真を撮って読取」を使うか、HTMLを自前のHTTPSサーバーに置くと連続読取できます。';return;}
  const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;$('#camIdle').hidden=true;await v.play();$('#btnCam').textContent='カメラ停止';
  const tick=async()=>{if(!stream)return;if(!busy&&v.videoWidth){busy=true;const w=v.videoWidth,h=v.videoHeight,cw=Math.round(w*.8),ch=Math.round(h*.6);cv.width=cw;cv.height=ch;cx.drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);try{handle(await decodeSrc(cx.getImageData(0,0,cw,ch)))}catch{}busy=false;}loop=setTimeout(tick,120);};tick();}
 function stopCam(){clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;$('#btnCam').textContent='カメラで連続読取';}
 
-/* ========== 錠数カウント（しきい値＋連結成分） ========== */
-const pc=$('#pcCanvas'),pctx=pc.getContext('2d',{willReadFrequently:true});let pcImg=null,pcN=0,pcAdj=0;
-function demoTray(){const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,800,600);gr.addColorStop(0,'#1d2730');gr.addColorStop(1,'#10161b');g.fillStyle=gr;g.fillRect(0,0,800,600);let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;const pts=[];
- while(pts.length<21){const x=80+rnd()*640,y=80+rnd()*440;if(pts.every(p=>Math.hypot(p[0]-x,p[1]-y)>70))pts.push([x,y]);}
- for(const [x,y] of pts){const a=rnd()*3;g.save();g.translate(x,y);g.rotate(a);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(5,7,30,22,0,0,7);g.fill();const t=g.createRadialGradient(-8,-8,4,0,0,32);t.addColorStop(0,'#fff');t.addColorStop(1,'#d9dfe3');g.fillStyle=t;g.beginPath();g.ellipse(0,0,30,22,0,0,7);g.fill();g.strokeStyle='rgba(0,0,0,.12)';g.lineWidth=2;g.beginPath();g.moveTo(-26,0);g.lineTo(26,0);g.stroke();g.restore();}
- return c;}
-function countPills(){if(!pcImg)return;const W=pcImg.width,H=pcImg.height;pc.width=W;pc.height=H;pctx.drawImage(pcImg,0,0);const d=pctx.getImageData(0,0,W,H).data;const N=W*H,gy=new Float32Array(N);
- for(let i=0;i<N;i++)gy[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
- let bs=0,bn=0;for(let x=0;x<W;x++){bs+=gy[x]+gy[(H-1)*W+x];bn+=2}for(let y=0;y<H;y++){bs+=gy[y*W]+gy[y*W+W-1];bn+=2}const bg=bs/bn;
- const df=new Uint8Array(N),hist=new Array(256).fill(0);for(let i=0;i<N;i++){const v=Math.min(255,Math.abs(gy[i]-bg));df[i]=v;hist[v|0]++;}
- let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=40;for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,b=wB*wF*(mB-mF)**2;if(b>best){best=b;th=t}}
- th=Math.max(12,th*+$('#pcSens').value);
- let m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=df[i]>th?1:0;
- const morph=(a,er)=>{const o=new Uint8Array(N);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let v=er?1:0;for(let k=-1;k<=1&&(er?v:!v);k++)for(let j=-1;j<=1;j++){const p=a[i+k*W+j];if(er&&!p){v=0;break}if(!er&&p){v=1;break}}o[i]=v}return o;};
- m=morph(morph(m,true),false);
- const lab=new Int32Array(N),blobs=[];let id=0;const st=[];
- for(let i=0;i<N;i++){if(!m[i]||lab[i])continue;id++;let a=0,sx=0,sy=0;st.push(i);lab[i]=id;while(st.length){const p=st.pop();a++;sx+=p%W;sy+=(p/W)|0;for(const q of [p-1,p+1,p-W,p+W])if(q>=0&&q<N&&m[q]&&!lab[q]){lab[q]=id;st.push(q)}}blobs.push({a,x:sx/a,y:sy/a});}
- const big=blobs.filter(b=>b.a>N*.0003);const as=big.map(b=>b.a).sort((x,y)=>x-y);const med=as[Math.floor(as.length*.4)]||1;
- pcN=0;pctx.font='bold 22px system-ui';pctx.textAlign='center';pctx.textBaseline='middle';
- for(const b of big){if(b.a<med*.35)continue;const k=Math.max(1,Math.round(b.a/med));pcN+=k;pctx.fillStyle=k>1?'#ffb547':'#3ccf86';pctx.beginPath();pctx.arc(b.x,b.y,15,0,7);pctx.fill();pctx.fillStyle='#000';pctx.fillText(k>1?k:'✓',b.x,b.y+1);}
- showPc();}
-function showPc(){$('#pcCount').textContent=pcN+pcAdj;$('#pcInfo').textContent=pcAdj?`自動 ${pcN}　補正 ${pcAdj>0?'+':''}${pcAdj}`:'橙の丸は接触塊（面積から推定）。目視で確認して補正してください';}
-function fillTarget(){const s=$('#pcTarget');s.innerHTML=RX?RX.lines.map((l,i)=>`<option value="${i}">${esc(l.name)}（あと ${esc(fmtN(Math.max(0,l.exp-count(l))))}）</option>`).join(''):'<option value="">処方箋を先に読込</option>';}
-function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const sc=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=rej;im.src=u;});}
+/* ========== 最終写真（監査完了後に撮影し、履歴に保存） ========== */
+const phKey=id=>'ph:'+id;
+function kvDel(k){delete mem[k];return dbp.then(()=>new Promise(r=>{if(!idb)return r();try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=t.onerror=()=>r();}catch{r()}}));}
+function toJpeg(src,w,h){const sc=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72);}
+function fileToJpeg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const d=toJpeg(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);res(d)};im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('画像を読めません'))};im.src=u;});}
+let phTarget=null,viewId=null;/* 写真を付ける履歴ID */
+async function attachPhoto(id,dataUrl){const r=LOG.find(x=>x.id===id);if(!r)return;const ok=await kvSet(phKey(id),dataUrl);if(!ok)return toast('写真を保存できませんでした（容量不足の可能性）');r.photo=stamp();await kvSet('log',LOG);
+ if(RX&&RX.logId===id){$('#finImg').src=dataUrl;$('#finImg').hidden=false;$('#finShot').textContent='撮り直す';$('#finMsg').textContent=`最終写真を保存しました（${r.photo.slice(11)}）。次の処方箋QRを読んでください`;}
+ toast('最終写真を保存しました');if($('#v-log').classList.contains('on'))renderLog();}
+async function shoot(id){phTarget=id;const v=$('#video');
+ if(stream&&v.videoWidth){const d=toJpeg(v,v.videoWidth,v.videoHeight);flash();return attachPhoto(id,d);}
+ $('#finIn').click();}
+function flash(){const f=$('#verdict');f.className='verdict show';f.style.background='#fff';$('#vBig').textContent='';$('#vSmall').textContent='';clearTimeout(show.h);show.h=setTimeout(()=>f.className='verdict',160);}
+function showFin(){const p=$('#finPanel');if(!RX||!RX.done){p.hidden=true;return;}p.hidden=false;const r=LOG.find(x=>x.id===RX.logId);
+ if(r&&r.photo){kvGet(phKey(r.id)).then(d=>{if(d){$('#finImg').src=d;$('#finImg').hidden=false;}});$('#finShot').textContent='撮り直す';$('#finMsg').textContent='最終写真は保存済みです。次の処方箋QRを読んでください';}
+ else{$('#finImg').hidden=true;$('#finShot').textContent=stream?'最終写真を撮る（いまの映像）':'最終写真を撮る';$('#finMsg').textContent='調剤した薬をまとめて写し、記録に残してください';}}
+async function prunePhotos(){const days=+(await kvGet('phDays')??90);$('#phDays').value=String(days);if(!days)return;const lim=Date.now()-days*864e5;let n=0;
+ for(const r of LOG){if(r.photo&&r.id&&r.id<lim){await kvDel(phKey(r.id));r.photo=null;r.photoGone=true;n++;}}if(n)await kvSet('log',LOG);}
+async function showUsage(){try{const e=await navigator.storage.estimate();$('#phUse').textContent=`使用容量 約${(e.usage/1048576).toFixed(0)}MB`;}catch{}}
 
 /* ========== 履歴 ========== */
 let LOG=[];
-function renderLog(){const t=$('#lTable');t.innerHTML='<tr><th>日時</th><th>患者</th><th>品目</th><th>内容</th></tr>'+(LOG.length?LOG.slice().reverse().map(r=>`<tr><td class="num">${esc(r.t)}</td><td>${esc(r.pt)}</td><td class="num">${esc(r.n)}</td><td>${r.items.map(esc).join('<br>')}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">まだ記録がありません</td></tr>');}
-const toCsv=()=>['日時,患者,処方薬,調剤品,GTIN,ロット,期限,数量'].concat(LOG.flatMap(r=>r.rows.map(x=>[r.t,r.pt,...x].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')))).join('\n');
+function logLines(r){if(!r.lines)return (r.items||[]).map(x=>esc(x)).join('<br>');
+ return r.lines.map(l=>`${esc(l.rx)} → ${l.picks.length?l.picks.map(p=>`${esc(p.name)}${p.lot?' Lot '+esc(p.lot):''}${p.exp?' 期限 '+esc(p.exp):''}`).join('／'):'<span style="color:var(--warn)">未照合</span>'}`).join('<br>')+
+ (r.ev&&r.ev.length?'<br>'+r.ev.map(e=>`<span style="color:var(--ng)">NG ${esc(e.t.slice(11))} ${esc(e.type)}：${esc(e.name||e.gtin)}</span>`).join('<br>'):'');}
+function renderLog(){const t=$('#lTable');$('#lCount').textContent=`${LOG.length}件`;
+ t.innerHTML='<tr><th>日時</th><th>結果</th><th>患者</th><th>内容</th><th>最終写真</th></tr>'+(LOG.length?LOG.slice().reverse().map(r=>`<tr><td class="num">${esc(r.t)}</td><td style="color:${(r.result||'完了')==='完了'?'var(--ok)':'var(--warn)'};font-weight:700;white-space:nowrap">${esc(r.result||'完了')}</td><td>${esc(r.pt)}</td><td>${logLines(r)}</td><td>${r.photo?`<button class="thumb" data-ph="${r.id}" aria-label="写真を表示"><img alt="" data-src="${r.id}"></button>`:r.id?`<button class="addph" data-add="${r.id}">${r.photoGone?'期限で削除済<br>':''}写真を追加</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">まだ記録がありません</td></tr>');
+ t.querySelectorAll('img[data-src]').forEach(im=>kvGet(phKey(+im.dataset.src)).then(d=>{if(d)im.src=d}));showUsage();}
+const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+const toCsv=()=>['日時,結果,患者,交付日,医療機関,処方薬,調剤品,判定,GTIN,ロット,期限'].concat(LOG.flatMap(r=>{const h=[r.t,r.result||'完了',r.pt,r.date||'',r.hosp||''];
+ if(!r.lines)return (r.items||[]).map(x=>[...h,x,'','','','',''].map(q).join(','));
+ return r.lines.flatMap(l=>l.picks.length?l.picks.map(p=>[...h,l.rx,p.name,KIND[p.kind]||'',p.gtin,p.lot,p.exp].map(q).join(',')):[[...h,l.rx,'','未照合','','',''].map(q).join(',')]).concat((r.ev||[]).map(e=>[...h,'',e.name,'NG:'+e.type,e.gtin,e.lot,e.exp].map(q).join(',')));})).join('\n');
 
 /* ========== イベント ========== */
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-current',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));$('#auditLines').style.display=b.dataset.v==='audit'?'':'none';if(b.dataset.v!=='audit')stopCam();if(b.dataset.v==='log')renderLog();};
 $('#btnCam').onclick=startCam;
+$('#finShot').onclick=()=>{if(RX&&RX.logId)shoot(RX.logId)};
+$('#finFile').onclick=()=>{if(RX&&RX.logId){phTarget=RX.logId;$('#finPick').click()}};
+for(const id of ['#finIn','#finPick'])$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!phTarget)return;try{await attachPhoto(phTarget,await fileToJpeg(f))}catch(err){toast(err.message)}};
+$('#lTable').onclick=async e=>{const a=e.target.closest('[data-add]');if(a){phTarget=+a.dataset.add;$('#finPick').click();return;}
+ const b=e.target.closest('[data-ph]');if(!b)return;const id=+b.dataset.ph;viewId=id;const d=await kvGet(phKey(id));if(!d)return toast('写真が見つかりません');const r=LOG.find(x=>x.id===id);
+ const ok=await ask('最終写真',`${r?r.t+'　'+(r.pt||''):''}　画像を長押しすると「写真に追加」で保存できます`,false,'',`<img src="${d}" alt="最終写真" style="width:100%;border-radius:8px"><button type="button" id="phShare">共有・保存</button><button type="button" id="phRe">撮り直す（差し替え）</button>`);};
+document.addEventListener('click',async e=>{if(e.target.id==='phShare'){const im=$('#dlgBody img');try{const bl=await (await fetch(im.src)).blob();const f=new File([bl],'監査写真.jpg',{type:'image/jpeg'});await navigator.share({files:[f]});}catch{toast('画像を長押しして保存してください')}}
+ if(e.target.id==='phRe'&&viewId){$('#dlg').close();phTarget=viewId;$('#finPick').click();}});
+$('#phDays').onchange=async e=>{await kvSet('phDays',+e.target.value);await prunePhotos();renderLog();toast('保存期間を変更しました')};
+$('#sFx').onchange=e=>{SET.fx=e.target.checked;kvSet('snd',SET)};$('#sVo').onchange=e=>{SET.voice=e.target.checked;kvSet('snd',SET);unlock.done=false;unlock()};
+$('#tOk').onclick=()=>{unlock();sound('ok','オーケー')};$('#tNg').onclick=()=>{unlock();sound('ng','処方外です')};$('#tDone').onclick=()=>{unlock();sound('done','監査完了')};
 $('#btnPhoto').onclick=()=>$('#photoIn').click();
 $('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await decodeSrc(f);if(!r.some(x=>x.isValid))show('warn','読めません','近づけて、ピントと反射を確認して再撮影してください');handle(r);}catch(err){show('ng','エラー',String(err.message||err))}};
 $('#manForm').onsubmit=e=>{e.preventDefault();const v=$('#manIn').value.trim();if(!v)return;seen.clear();/^JAHIS/.test(v)?loadRx(v):judge(v);$('#manIn').value='';};
 $('#btnPaste').onclick=async()=>{const t=await ask('処方箋テキスト貼付','JAHIS形式のCSVテキスト（QRの中身）を貼り付けてください',true);if(t)loadRx(t);};
 const DEMO=`JAHIS10\n1,,1234567,13,サンプル内科クリニック\n5,,ミホン タロウ,見本 太郎\n11,,見本 花子,ミホン ハナコ\n12,2\n13,19600606\n51,${today()}\n101,1,1,,14\n111,1,1,,１日１回朝食後,1\n201,1,1,1,2,612170709,ノルバスク錠２．５ｍｇ,1,1,錠\n101,2,1,,7\n111,2,1,,１日３回毎食後,3\n201,2,1,1,7,1149019F1ZZZ,【般】ロキソプロフェンＮａ錠６０ｍｇ,3,1,錠\n101,3,1,,7\n111,3,1,,１日１回朝食後,1\n201,3,1,1,4,2329028F1023,パリエット錠１０ｍｇ,1,1,錠\n281,3,1,1,3,後発品変更不可,`;
 $('#btnDemo').onclick=()=>loadRx(DEMO);
-$('#lines').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b||!RX)return;const l=RX.lines[+b.dataset.i];if(b.dataset.a==='undo')l.picks.pop();else l.adj+=+b.dataset.a;render();};
-$('#btnReset').onclick=async()=>{if(await ask('監査をクリア','読み込んだ処方と照合結果を消します。')){RX=null;render();}};
-$('#btnDone').onclick=()=>{if(!RX)return;LOG.push({t:stamp(),pt:RX.pt,n:RX.lines.length,items:RX.lines.map(l=>`${l.name} ${fmtN(count(l))}${l.unit}`),rows:RX.lines.flatMap(l=>(l.picks.length?l.picks:[{name:'',gtin:'',lot:'',exp:'',q:0}]).map(p=>[l.name,p.name,p.gtin,p.lot,p.exp,p.q]).concat(l.adj?[[l.name,'バラ補正','','','',l.adj]]:[]))});kvSet('log',LOG);toast('監査を記録しました');RX=null;render();};
-$('#pcShoot').onclick=()=>$('#pcIn').click();
-$('#pcIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;pcImg=await loadImg(f);pcAdj=0;countPills();};
-$('#pcSens').oninput=()=>countPills();
-$('#pcMinus').onclick=()=>{pcAdj--;showPc()};$('#pcPlus').onclick=()=>{pcAdj++;showPc()};
-$('#pcApply').onclick=()=>{const i=$('#pcTarget').value;if(!RX||i==='')return toast('処方箋を先に読み込んでください');RX.lines[+i].adj+=pcN+pcAdj;render();toast(`${pcN+pcAdj} 錠を加算しました`);};
+$('#lines').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b||!RX||RX.done)return;RX.lines[+b.dataset.i].picks.pop();seen.clear();render();};
+$('#btnReset').onclick=async()=>{if(!RX)return;const mid=!RX.done&&(RX.lines.some(l=>l.picks.length)||RX.ev.length);if(await ask('処方をクリア',mid?'途中までの照合は「中断」として履歴に残します。':'表示中の処方を消します。')){if(mid)await record('中断');RX=null;lastRxText='';render();}};
 $('#mImport').onclick=()=>$('#mFile').click();
 $('#mFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#mResult').textContent='読み込み中…';
  try{const rows=parseCSV(decodeText(new Uint8Array(await f.arrayBuffer())));if(rows.length<1)throw Error('行がありません');pend=sniff(rows);showMap(pend,f.name);$('#mResult').textContent='';}catch(err){$('#mResult').textContent='読込失敗：'+err.message}};
@@ -476,41 +522,40 @@ $('#mMap').onclick=async e=>{const b=e.target.closest('button[data-go]');if(!b||
  const map={};for(const s of $('#mMap').querySelectorAll('select'))map[s.dataset.f]=+s.value;
  if(map.g0<0&&map.g1<0&&map.g2<0&&map.yj<0&&map.yk<0&&map.rc<0)return toast('GTINかコードの列を1つ以上割り当ててください');
  const items=build(pend,map);if(!items.length)return toast('取り込める行がありません');
- BASE=go==='add'&&BASE!==SAMPLE?BASE.concat(items):items;index();await kvSet('master',BASE);
+ BASE=go==='add'&&BASE!==SAMPLE?BASE.concat(items):items;index();$('#mSave').textContent='保存中…';await saveMaster();
  if(RX){RX.lines.forEach(l=>Object.assign(l,resolveRx(l)));render();}
  $('#mMap').hidden=true;pend=null;$('#mResult').textContent=`${items.length.toLocaleString()}行を${go==='add'?'追加':'取込'}しました`;toast('マスタを更新しました');};
-$('#mSample').onclick=()=>{BASE=SAMPLE;index();kvSet('master',null);toast('サンプルに戻しました')};
-$('#mTpl').value='GTIN,YJコード,レセ電コード,販売名,入数,単位,照合キー\n'+SAMPLE.map(i=>[i.g,i.yj,i.rc,i.n,i.q,i.u,''].join(',')).join('\n');
+$('#mSample').onclick=async()=>{BASE=SAMPLE;index();await kvSet('master',null);await saveMaster();$('#mSave').textContent='';toast('サンプルに戻しました')};
+$('#mTpl').value='GTIN,YJコード,レセ電コード,販売名,照合キー\n'+SAMPLE.map(i=>[i.g,i.yj,i.rc,i.n,''].join(',')).join('\n');
 $('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mTpl').value);toast('コピーしました')}catch{$('#mTpl').select();toast('選択しました。コピーしてください')}};
 $('#mSearchF').onsubmit=e=>{e.preventDefault();const q=z2h($('#mSearch').value.trim());if(!q)return;const g=normGtin(q);const r=M.filter(i=>i.g===g||i.yj===q||i.rc===q||i.yk===q||z2h(i.n).includes(q)).slice(0,30);
- $('#mResult').innerHTML=r.length?r.map(i=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink)"><b>${esc(i.n)}</b><br><span class="muted num">GTIN ${esc(i.g)}　YJ ${esc(i.yj)}　照合キー ${esc(keyOf(i))}　入数 ${esc(i.q)}${esc(i.u)}</span></div>`).join(''):'該当なし';};
+ $('#mResult').innerHTML=r.length?r.map(i=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink)"><b>${esc(i.n)}</b><br><span class="muted num">GTIN ${esc(i.g)}　YJ ${esc(i.yj)}　照合キー ${esc(keyOf(i))}</span></div>`).join(''):'該当なし';};
 $('#lCopy').onclick=async()=>{try{await navigator.clipboard.writeText(toCsv());toast('CSVをコピーしました')}catch{ask('CSV','コピーできないため表示します',true,toCsv())}};
 $('#lClear').onclick=async()=>{if(await ask('履歴を消去','この端末の監査履歴をすべて消します。')){LOG=[];kvSet('log',LOG);renderLog();}};
 
 $('#btnReg').onclick=async()=>{const p=pendReg;if(!p||!RX)return;
  const html=`<label class="field">処方のどの薬か<select id="rgL">${RX.lines.map((l,i)=>`<option value="${i}">${esc(l.name)}</option>`).join('')}</select></label>
  <label class="field">シートの販売名（表記どおり）<input id="rgN" placeholder="例：アセトアミノフェン錠300mg「マルイシ」"></label>
- <label class="field">この包装の入数（PTP1シートの錠数など）<input id="rgQ" inputmode="numeric" value="10"></label>
  <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="rgOk" style="width:22px;height:22px"> 成分・剤形・規格が処方と同じことを確認した</label>`;
  const r=await ask('包装の登録',`GTIN ${p.gtin}`,false,'',html);if(!r)return;
  if(!$('#rgOk').checked)return toast('確認のチェックがないため登録しませんでした');
- const l=RX.lines[+$('#rgL').value];const it={g:p.gtin,n:$('#rgN').value.trim()||l.name+'（現場登録）',yj:'',yk:'',rc:'',hot:'',u:l.unit,q:+z2h($('#rgQ').value).replace(/[^\d.]/g,'')||0,k:l.key,user:stamp()};
+ const l=RX.lines[+$('#rgL').value];const it={g:p.gtin,n:$('#rgN').value.trim()||l.name+'（現場登録）',yj:'',yk:'',rc:'',hot:'',u:l.unit,q:0,k:l.key,user:stamp()};
  if(!l.key){if(l.ct===2){it.rc=l.code;it.k='RC:'+l.code;}else it.k='RX:'+l.code.slice(0,9);}
  USER=USER.filter(x=>x.g!==p.gtin).concat(it);await kvSet('user',USER);index();RX.lines.forEach(x=>Object.assign(x,resolveRx(x)));
  $('#btnReg').hidden=true;pendReg=null;seen.clear();judge('(01)'+p.gtin+(p.exp?'(17)'+p.exp:'')+(p.lot?'(10)'+p.lot:''));};
 
 /* ========== 起動：デモで「使用中」の状態を作る ========== */
 (async()=>{
- const m=await kvGet('master');BASE=Array.isArray(m)&&m.length?m:SAMPLE;USER=(await kvGet('user'))||[];index();
- LOG=(await kvGet('log'))||[];
+ let m=null;try{const p=await kvGet('masterP');if(p)m=unpackM(p);}catch{}if(!m){const o=await kvGet('master');if(Array.isArray(o)&&o.length)m=o;}BASE=m&&m.length?m:SAMPLE;if(BASE!==SAMPLE)$('#mSave').textContent=`✓ 端末に保存されたマスタを読み込みました（${BASE.length.toLocaleString()}行）`;
+ if(!idb)$('#mSave').textContent='⚠ この画面ではデータを保存できません（プライベートブラウズ等）。通常のタブかホーム画面のアプリで開いてください';USER=(await kvGet('user'))||[];index();
+ LOG=(await kvGet('log'))||[];Object.assign(SET,(await kvGet('snd'))||{});$('#sFx').checked=SET.fx;$('#sVo').checked=SET.voice;await prunePhotos();
  const saved=await kvGet('rx');
- if(saved&&saved.lines){RX=saved;render();}
+ if(saved&&saved.lines){RX=saved;RX.ev=RX.ev||[];RX.lines.forEach(l=>l.picks=(l.picks||[]).filter(p=>!p.ng));render();}
  else if(saved===null){render();}
- else{RX=parseRx(DEMO);const s=x=>M.find(i=>i.n===x);
-  const L=RX.lines;const a=s('アムロジピン錠2.5mg「サンプルA」');if(a)L[0].picks.push({name:a.n,gtin:a.g,lot:'A2611',exp:'2028/09',q:a.q,ng:false});
-  const b=s('ロキソプロフェンNa錠60mg「サンプルB」');if(b)L[1].picks.push({name:b.n,gtin:b.g,lot:'B0731',exp:'2028/03',q:b.q,ng:false},{name:b.n,gtin:b.g,lot:'B0731',exp:'2028/03',q:b.q,ng:false});
-  render();last('warn','デモ表示中：アムロジピン（ノルバスクの後発）とロキソプロフェン2シートを照合済み');}
- pcImg=demoTray();countPills();
+ else{RX=parseRx(DEMO);RX.ev=[];const s=x=>M.find(i=>i.n===x);const L=RX.lines;
+  const a=s('アムロジピン錠2.5mg「サンプルA」');if(a)L[0].picks.push({t:stamp(),name:a.n,gtin:a.g,lot:'A2611',exp:'2028/09',kind:'equiv'});
+  const b=s('ロキソプロフェンNa錠60mg「サンプルB」');if(b)L[1].picks.push({t:stamp(),name:b.n,gtin:b.g,lot:'B0731',exp:'2028/03',kind:'generic'});
+  lastRxText=DEMO;render();last('warn','デモ表示中：3品目中2品目を照合済み。パリエットを照合すると監査完了になります');}
  if(BASE===SAMPLE)$('#camNote').textContent='手入力で試す：パリエット '+SAMPLE[5].g+' ／ ラベプラゾール「JG」(変更不可でNG) '+SAMPLE[6].g+' ／ アムロジピン5mg(処方外) '+SAMPLE[3].g;
 })();
 }
