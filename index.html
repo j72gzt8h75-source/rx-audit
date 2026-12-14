@@ -66,6 +66,9 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 .cam .aim.qr{top:6%;bottom:6%;left:50%;right:auto;aspect-ratio:1/1;transform:translateX(-50%);box-shadow:none}
 .cam .aim::after{content:attr(data-l);position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);white-space:nowrap;color:#fff;font-size:13px;font-weight:700;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:999px}
 .cam .aim.qr::after{bottom:8px}
+.cam .zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px;z-index:2}
+.cam .zoom button{min-height:36px;min-width:44px;padding:4px 8px;font-size:14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.4)}
+.cam .zoom button[aria-pressed=true]{background:#fff;color:#0b4f8a;font-weight:700}
 .cam .idle{color:#c7d3dc;text-align:center;padding:16px;font-size:14px;z-index:1}
 .cam .idle b{display:block;color:#fff;font-size:17px;margin-bottom:4px}
 .verdict{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px;color:#fff;z-index:3}
@@ -103,6 +106,7 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
     <div class="cam" id="cam">
       <video id="video" playsinline muted hidden></video>
       <div class="aim" id="aim" hidden></div>
+      <div class="zoom" id="zoom" hidden></div>
       <div class="idle" id="camIdle"><b>処方箋QR → 薬品バーコードの順に読み取り</b>カメラ起動後は自動判別します（JAHIS形式QR／GS1データバー・GS1-128）</div>
       <div class="verdict" id="verdict"><b id="vBig"></b><span id="vSmall"></span></div>
     </div>
@@ -540,28 +544,47 @@ function grab(v,crop,max){const w=v.videoWidth,h=v.videoHeight;let sx=0,sy=0,sw=
  const el=v.getBoundingClientRect();
  if(el.width&&el.height){const sc=Math.max(el.width/w,el.height/h),ox=(w*sc-el.width)/2,oy=(h*sc-el.height)/2;
   if(crop==='bar'){sx=(el.width*.06+ox)/sc;sy=(el.height*.2+oy)/sc;sw=el.width*.88/sc;sh=el.height*.6/sc;}
-  else{sx=ox/sc;sy=oy/sc;sw=el.width/sc;sh=el.height/sc;}}
+  else if(crop==='view'){sx=ox/sc;sy=oy/sc;sw=el.width/sc;sh=el.height/sc;}}
  const k=Math.min(1,max/Math.max(sw,sh)),cw=Math.max(2,Math.round(sw*k)),ch=Math.max(2,Math.round(sh*k));
  cv.width=cw;cv.height=ch;cx.drawImage(v,sx,sy,sw,sh,0,0,cw,ch);return cx.getImageData(0,0,cw,ch);}
 /* 白枠の形：処方箋を待つ間は大きな正方形（QR用）、照合中は横長（薬のバーコード用） */
 function aimMode(drug){const a=$('#aim'),c=drug?'aim':'aim qr',l=drug?'薬のバーコードをこの枠に':'処方箋のQRをこの枠に';if(a.className!==c)a.className=c;if(a.dataset.l!==l)a.dataset.l=l;}
+/* カメラを開く。iPhone Pro系は「トリプル／デュアル広角カメラ」を使うと、近づいたとき自動で接写用レンズに切り替わりピントが合う */
+let zoomBase=1;
+async function openStream(){const res={width:{ideal:1920},height:{ideal:1080}};
+ let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},...res},audio:false});zoomBase=1;
+ try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  const pick=ds.find(d=>/triple|トリプル/i.test(d.label))||ds.find(d=>/dual wide|デュアル広角/i.test(d.label));
+  const cur=s.getVideoTracks()[0].getSettings().deviceId;
+  if(pick&&pick.deviceId!==cur){s.getTracks().forEach(t=>t.stop());s=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:pick.deviceId},...res},audio:false});zoomBase=2;}
+ }catch{}
+ return s;}
+/* ズーム（対応端末のみ）：少し離れてもQRが大きく写り、ピントも合いやすい */
+function setupZoom(){const box=$('#zoom');box.innerHTML='';box.hidden=true;
+ try{const tr=stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};if(!cap.zoom)return;
+  const opts=[1,1.5,2,3].filter(z=>z*zoomBase<=cap.zoom.max+1e-6&&z*zoomBase>=cap.zoom.min-1e-6);if(opts.length<2)return;
+  const set=async z=>{try{await tr.applyConstraints({advanced:[{zoom:z*zoomBase}]});kvSet('zoom',z);[...box.children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===z));}catch{}};
+  box.innerHTML=opts.map(z=>`<button type="button" data-z="${z}" aria-pressed="false">${z}x</button>`).join('');box.hidden=false;
+  box.onclick=e=>{const b=e.target.closest('button');if(b)set(+b.dataset.z)};
+  kvGet('zoom').then(z=>set(opts.includes(z)?z:opts.includes(1.5)?1.5:1));
+ }catch{}}
 async function startCam(){
  if(stream)return stopCam();
  unlock();worker();
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});}
+ try{stream=await openStream();}
  catch(e){last('warn','カメラ映像を使えません。「写真を撮って読取」を使うか、設定でカメラを許可してください');return;}
- const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;aimMode(RX&&!RX.done);$('#camIdle').hidden=true;await v.play();$('#btnCam').textContent='カメラ停止';
+ const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;aimMode(RX&&!RX.done);$('#camIdle').hidden=true;await v.play();$('#btnCam').textContent='カメラ停止';setupZoom();
  const tick=async()=>{if(!stream)return;let wait=60;
   if(!busy&&!pvOpen&&v.videoWidth){busy=true;const t0=performance.now();frameNo++;
    try{const drug=RX&&!RX.done;aimMode(drug);
     /* 薬の照合中：白枠の範囲だけ・薬のバーコードだけを探す（5回に1回は次の処方箋QRも探す） */
     if(drug&&frameNo%5)handle(await decodeFrame(grab(v,'bar',1100),{formats:FMT_DRUG,tryHarder:true,maxNumberOfSymbols:1}));
-    else handle(await decodeFrame(grab(v,'view',1800),{formats:['QRCode'],tryHarder:true,maxNumberOfSymbols:20}));
+    else handle(await decodeFrame(grab(v,frameNo%2?'view':'full',1800),{formats:['QRCode'],tryHarder:true,tryRotate:false,tryInvert:false,maxNumberOfSymbols:20}));
    }catch{}
    busy=false;wait=Math.max(60,(performance.now()-t0)*.5);}
   loop=setTimeout(tick,wait);};
  tick();}
-function stopCam(){clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;$('#btnCam').textContent='カメラで連続読取';}
+function stopCam(){$('#zoom').hidden=true;clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;$('#btnCam').textContent='カメラで連続読取';}
 
 /* ========== 最終写真（監査完了後に撮影し、履歴に保存） ========== */
 const phKey=id=>'ph:'+id;
