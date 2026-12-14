@@ -544,7 +544,7 @@ function grab(v,crop,max){const w=v.videoWidth,h=v.videoHeight;let sx=0,sy=0,sw=
  const k=Math.min(1,max/Math.max(sw,sh)),cw=Math.max(2,Math.round(sw*k)),ch=Math.max(2,Math.round(sh*k));
  cv.width=cw;cv.height=ch;cx.drawImage(v,sx,sy,sw,sh,0,0,cw,ch);return cx.getImageData(0,0,cw,ch);}
 /* 白枠の形：処方箋を待つ間は大きな正方形（QR用）、照合中は横長（薬のバーコード用） */
-function aimMode(drug){const a=$('#aim'),c=drug?'aim':'aim qr';if(a.className!==c){a.className=c;a.dataset.l=drug?'薬のバーコードをこの枠に':'処方箋のQRをこの枠に';}}
+function aimMode(drug){const a=$('#aim'),c=drug?'aim':'aim qr',l=drug?'薬のバーコードをこの枠に':'処方箋のQRをこの枠に';if(a.className!==c)a.className=c;if(a.dataset.l!==l)a.dataset.l=l;}
 async function startCam(){
  if(stream)return stopCam();
  unlock();worker();
