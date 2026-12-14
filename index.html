@@ -62,7 +62,10 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 @media(max-width:700px){.scan{grid-template-columns:minmax(0,1fr)}}
 .cam{position:relative;aspect-ratio:4/3;background:#0b1116;border-radius:14px;overflow:hidden;display:grid;place-items:center}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cam .aim{position:absolute;left:14%;right:14%;top:32%;bottom:32%;border:2px solid rgba(255,255,255,.75);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
+.cam .aim{position:absolute;left:14%;right:14%;top:32%;bottom:32%;border:2px solid rgba(255,255,255,.8);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
+.cam .aim.qr{top:6%;bottom:6%;left:50%;right:auto;aspect-ratio:1/1;transform:translateX(-50%);box-shadow:none}
+.cam .aim::after{content:attr(data-l);position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);white-space:nowrap;color:#fff;font-size:13px;font-weight:700;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:999px}
+.cam .aim.qr::after{bottom:8px}
 .cam .idle{color:#c7d3dc;text-align:center;padding:16px;font-size:14px;z-index:1}
 .cam .idle b{display:block;color:#fff;font-size:17px;margin-bottom:4px}
 .verdict{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px;color:#fff;z-index:3}
@@ -360,8 +363,10 @@ function parseRx(text){
  if(!rx.drugs.length)throw Error('薬品レコード(201)がありません');
  rx.lines=rx.drugs.map(d=>{const rp=rx.rps[d.rp]||{form:9,qty:1};const per=[1,2,4].includes(rp.form);
   const exp=Math.round((per?d.dose*rp.qty:d.dose)*1000)/1000;const r=resolveRx(d);
-  return {...d,form:rp.form,days:rp.qty,usage:rp.usage,exp,...r,noSub:d.sup.some(s=>s.t===3||s.t===8||/変更不可/.test(s.txt)&&!/剤形|含量/.test(s.txt)),picks:[],adj:0};});
+  return relink({...d,rawName:d.name,form:rp.form,days:rp.qty,usage:rp.usage,exp,...r,noSub:d.sup.some(s=>s.t===3||s.t===8||/変更不可/.test(s.txt)&&!/剤形|含量/.test(s.txt)),picks:[],adj:0});});
  return rx;}
+/* 処方箋QRに薬品名がない行（レセ電コードだけの行など）は、マスタの販売名で補う */
+function relink(l){Object.assign(l,resolveRx({...l,name:l.rawName??l.name}));if(!(l.rawName??l.name))l.name=l.ref&&l.ref.n?l.ref.n:`（名称なし）コード ${l.code}`;else l.name=l.rawName??l.name;l.nameFromMaster=!(l.rawName??'x')&&!!(l.ref&&l.ref.n);return l;}
 function resolveRx(d){const c=d.code;let it=null,key='',generic=false;
  if(d.ct===7){key=c.slice(0,9);generic=true;}
  else if(d.ct===4){it=IX.yj.get(c);key=it?keyOf(it):c.slice(0,9);}
@@ -530,23 +535,28 @@ function handle(results){const ok=results.filter(r=>r.isValid);const q=ok.filter
 
 let stream=null,busy=false,loop=0,frameNo=0;const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
 /* 画面上の白枠（少し広め）に当たる映像の範囲を切り出し、長辺maxに縮小 */
+/* crop='bar'：薬用の白枠付近だけ／'view'：画面に見えている範囲全体（処方箋QR用、縮小を抑えて細かいQRも読む） */
 function grab(v,crop,max){const w=v.videoWidth,h=v.videoHeight;let sx=0,sy=0,sw=w,sh=h;
- if(crop){const el=v.getBoundingClientRect(),sc=Math.max(el.width/w,el.height/h),ox=(w*sc-el.width)/2,oy=(h*sc-el.height)/2;
-  sx=(el.width*.06+ox)/sc;sy=(el.height*.2+oy)/sc;sw=el.width*.88/sc;sh=el.height*.6/sc;}
+ const el=v.getBoundingClientRect();
+ if(el.width&&el.height){const sc=Math.max(el.width/w,el.height/h),ox=(w*sc-el.width)/2,oy=(h*sc-el.height)/2;
+  if(crop==='bar'){sx=(el.width*.06+ox)/sc;sy=(el.height*.2+oy)/sc;sw=el.width*.88/sc;sh=el.height*.6/sc;}
+  else{sx=ox/sc;sy=oy/sc;sw=el.width/sc;sh=el.height/sc;}}
  const k=Math.min(1,max/Math.max(sw,sh)),cw=Math.max(2,Math.round(sw*k)),ch=Math.max(2,Math.round(sh*k));
  cv.width=cw;cv.height=ch;cx.drawImage(v,sx,sy,sw,sh,0,0,cw,ch);return cx.getImageData(0,0,cw,ch);}
+/* 白枠の形：処方箋を待つ間は大きな正方形（QR用）、照合中は横長（薬のバーコード用） */
+function aimMode(drug){const a=$('#aim'),c=drug?'aim':'aim qr';if(a.className!==c){a.className=c;a.dataset.l=drug?'薬のバーコードをこの枠に':'処方箋のQRをこの枠に';}}
 async function startCam(){
  if(stream)return stopCam();
  unlock();worker();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});}
  catch(e){last('warn','カメラ映像を使えません。「写真を撮って読取」を使うか、設定でカメラを許可してください');return;}
- const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;$('#camIdle').hidden=true;await v.play();$('#btnCam').textContent='カメラ停止';
+ const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;aimMode(RX&&!RX.done);$('#camIdle').hidden=true;await v.play();$('#btnCam').textContent='カメラ停止';
  const tick=async()=>{if(!stream)return;let wait=60;
   if(!busy&&!pvOpen&&v.videoWidth){busy=true;const t0=performance.now();frameNo++;
-   try{const drug=RX&&!RX.done;
+   try{const drug=RX&&!RX.done;aimMode(drug);
     /* 薬の照合中：白枠の範囲だけ・薬のバーコードだけを探す（5回に1回は次の処方箋QRも探す） */
-    if(drug&&frameNo%5)handle(await decodeFrame(grab(v,true,1100),{formats:FMT_DRUG,tryHarder:true,maxNumberOfSymbols:1}));
-    else handle(await decodeFrame(grab(v,false,drug?1100:1400),{formats:['QRCode'],tryHarder:true,maxNumberOfSymbols:20}));
+    if(drug&&frameNo%5)handle(await decodeFrame(grab(v,'bar',1100),{formats:FMT_DRUG,tryHarder:true,maxNumberOfSymbols:1}));
+    else handle(await decodeFrame(grab(v,'view',1800),{formats:['QRCode'],tryHarder:true,maxNumberOfSymbols:20}));
    }catch{}
    busy=false;wait=Math.max(60,(performance.now()-t0)*.5);}
   loop=setTimeout(tick,wait);};
@@ -634,7 +644,7 @@ $('#mMap').onclick=async e=>{const b=e.target.closest('button[data-go]');if(!b||
  if(map.g0<0&&map.g1<0&&map.g2<0&&map.yj<0&&map.yk<0&&map.rc<0)return toast('GTINかコードの列を1つ以上割り当ててください');
  const items=build(pend,map);if(!items.length)return toast('取り込める行がありません');
  BASE=go==='add'&&BASE!==SAMPLE?BASE.concat(items):items;index();$('#mSave').textContent='保存中…';await saveMaster();
- if(RX){RX.lines.forEach(l=>Object.assign(l,resolveRx(l)));render();}
+ if(RX){RX.lines.forEach(relink);render();}
  $('#mMap').hidden=true;pend=null;$('#mResult').textContent=`${items.length.toLocaleString()}行を${go==='add'?'追加':'取込'}しました`;toast('マスタを更新しました');};
 $('#mSample').onclick=async()=>{BASE=SAMPLE;index();await kvSet('master',null);await saveMaster();$('#mSave').textContent='';toast('サンプルに戻しました')};
 $('#mTpl').value='GTIN,YJコード,レセ電コード,販売名,照合キー\n'+SAMPLE.map(i=>[i.g,i.yj,i.rc,i.n,''].join(',')).join('\n');
@@ -652,7 +662,7 @@ $('#btnReg').onclick=async()=>{const p=pendReg;if(!p||!RX)return;
  if(!$('#rgOk').checked)return toast('確認のチェックがないため登録しませんでした');
  const l=RX.lines[+$('#rgL').value];const it={g:p.gtin,n:$('#rgN').value.trim()||l.name+'（現場登録）',yj:'',yk:'',rc:'',hot:'',u:l.unit,q:0,k:l.key,user:stamp()};
  if(!l.key){if(l.ct===2){it.rc=l.code;it.k='RC:'+l.code;}else it.k='RX:'+l.code.slice(0,9);}
- USER=USER.filter(x=>x.g!==p.gtin).concat(it);await kvSet('user',USER);index();RX.lines.forEach(x=>Object.assign(x,resolveRx(x)));
+ USER=USER.filter(x=>x.g!==p.gtin).concat(it);await kvSet('user',USER);index();RX.lines.forEach(relink);
  $('#btnReg').hidden=true;pendReg=null;seen.clear();judge('(01)'+p.gtin+(p.exp?'(17)'+p.exp:'')+(p.lot?'(10)'+p.lot:''));};
 
 /* ========== 起動：デモで「使用中」の状態を作る ========== */
