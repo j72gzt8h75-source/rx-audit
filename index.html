@@ -63,12 +63,10 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 .cam{position:relative;aspect-ratio:4/3;background:#0b1116;border-radius:14px;overflow:hidden;display:grid;place-items:center}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cam .aim{position:absolute;left:14%;right:14%;top:32%;bottom:32%;border:2px solid rgba(255,255,255,.8);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
-.cam .aim.qr{top:6%;bottom:6%;left:50%;right:auto;aspect-ratio:1/1;transform:translateX(-50%);box-shadow:none}
+.cam .aim.qr{top:16%;bottom:16%;left:50%;right:auto;aspect-ratio:1/1;transform:translateX(-50%);box-shadow:0 0 0 999px rgba(0,0,0,.18)}
 .cam .aim::after{content:attr(data-l);position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);white-space:nowrap;color:#fff;font-size:13px;font-weight:700;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:999px}
-.cam .aim.qr::after{bottom:8px}
-.cam .zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px;z-index:2}
-.cam .zoom button{min-height:36px;min-width:44px;padding:4px 8px;font-size:14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.4)}
-.cam .zoom button[aria-pressed=true]{background:#fff;color:#0b4f8a;font-weight:700}
+.cam .aim.qr::after{bottom:-32px}
+
 .cam .idle{color:#c7d3dc;text-align:center;padding:16px;font-size:14px;z-index:1}
 .cam .idle b{display:block;color:#fff;font-size:17px;margin-bottom:4px}
 .verdict{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px;color:#fff;z-index:3}
@@ -106,7 +104,6 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
     <div class="cam" id="cam">
       <video id="video" playsinline muted hidden></video>
       <div class="aim" id="aim" hidden></div>
-      <div class="zoom" id="zoom" hidden></div>
       <div class="idle" id="camIdle"><b>処方箋QR → 薬品バーコードの順に読み取り</b>カメラ起動後は自動判別します（JAHIS形式QR／GS1データバー・GS1-128）</div>
       <div class="verdict" id="verdict"><b id="vBig"></b><span id="vSmall"></span></div>
     </div>
@@ -559,15 +556,8 @@ async function openStream(){const res={width:{ideal:1920},height:{ideal:1080}};
   if(pick&&pick.deviceId!==cur){s.getTracks().forEach(t=>t.stop());s=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:pick.deviceId},...res},audio:false});zoomBase=2;}
  }catch{}
  return s;}
-/* ズーム（対応端末のみ）：少し離れてもQRが大きく写り、ピントも合いやすい */
-function setupZoom(){const box=$('#zoom');box.innerHTML='';box.hidden=true;
- try{const tr=stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};if(!cap.zoom)return;
-  const opts=[1,1.5,2,3].filter(z=>z*zoomBase<=cap.zoom.max+1e-6&&z*zoomBase>=cap.zoom.min-1e-6);if(opts.length<2)return;
-  const set=async z=>{try{await tr.applyConstraints({advanced:[{zoom:z*zoomBase}]});kvSet('zoom',z);[...box.children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===z));}catch{}};
-  box.innerHTML=opts.map(z=>`<button type="button" data-z="${z}" aria-pressed="false">${z}x</button>`).join('');box.hidden=false;
-  box.onclick=e=>{const b=e.target.closest('button');if(b)set(+b.dataset.z)};
-  kvGet('zoom').then(z=>set(opts.includes(z)?z:opts.includes(1.5)?1.5:1));
- }catch{}}
+/* トリプル／デュアル広角カメラは倍率1が超広角になるため、通常の画角（標準レンズ相当）にそろえる。ボタンは出さない */
+function setupZoom(){try{const tr=stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};if(cap.zoom&&zoomBase>1&&cap.zoom.max>=zoomBase)tr.applyConstraints({advanced:[{zoom:zoomBase}]}).catch(()=>{});}catch{}}
 async function startCam(){
  if(stream)return stopCam();
  unlock();worker();
@@ -584,7 +574,7 @@ async function startCam(){
    busy=false;wait=Math.max(60,(performance.now()-t0)*.5);}
   loop=setTimeout(tick,wait);};
  tick();}
-function stopCam(){$('#zoom').hidden=true;clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;$('#btnCam').textContent='カメラで連続読取';}
+function stopCam(){clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;$('#btnCam').textContent='カメラで連続読取';}
 
 /* ========== 最終写真（監査完了後に撮影し、履歴に保存） ========== */
 const phKey=id=>'ph:'+id;
