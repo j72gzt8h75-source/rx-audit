@@ -30,24 +30,48 @@ button:disabled{opacity:.4;cursor:default}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="aud">
 
 <style>
-header{background:var(--brandbg);color:#fff;position:sticky;top:0;z-index:20}
-header .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:10px}
-header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em;flex:1 1 auto}
-header h1{line-height:1.2}header h1 small{display:block;font-size:13px;font-weight:500;letter-spacing:0;color:#cfe3f6;margin-top:2px}
-nav{display:flex;gap:4px;overflow-x:auto}
-nav button{background:transparent;border:0;color:#cfe3f6;min-height:40px;padding:6px 12px}
-nav button[aria-current=true]{background:#fff;color:#0b4f8a}
+header{background:var(--brandbg);color:#fff;position:sticky;top:0;z-index:20;flex:none}
+header .wrap{display:flex;align-items:center;gap:12px;padding-block:7px;padding-right:10px}
+.ttl{flex:1 1 auto;min-width:0}
+header h1{font-size:20px;margin:0;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header p{margin:0;font-size:12px;line-height:1.4;color:#cfe3f6;display:flex;gap:10px}
+header p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header p small{font-size:12px;flex:none}
+header button{flex:none;background:transparent;border:1px solid #7fa9cf;color:#fff;font-weight:700;font-size:14px;padding:6px 12px}
+/* 監査画面：スクロールするのは薬の一覧だけ */
+body.aud{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.aud main{flex:1 1 auto;min-height:0;width:100%;max-width:none;padding:0;display:flex}
+body.aud #v-audit{flex:1;display:flex}
+body.aud .cam{flex:1;width:100%;height:auto;aspect-ratio:auto;border-radius:0}
+body.aud.has main{flex:none;height:clamp(180px,32dvh,320px)}
+#auditLines{display:none}
+body.aud #auditLines{display:flex;flex-direction:column;flex:none;width:100%;max-width:none;padding:0;min-height:0}
+body.aud.has #auditLines{flex:1 1 0}
+.strip{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;background:var(--panel)}
+.strip h2{margin:0;font-size:20px;font-weight:700;line-height:1.4}.strip h2 small{font-size:13px;font-weight:500;color:var(--ng);margin-left:8px}
+.strip .prog{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--sub)}
+.seg{display:flex;gap:3px;width:120px}.seg i{flex:1;height:10px;border-radius:5px;border:1.5px solid light-dark(#8b9aa5,#6c7b86);box-sizing:border-box}.seg i.on{background:var(--ok);border-color:var(--ok)}
+.seg.many{gap:0;border:1.5px solid light-dark(#8b9aa5,#6c7b86);border-radius:6px;overflow:hidden}.seg.many i{border:0;border-radius:0}
+.scr{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.scr>#btnReg{display:block;width:calc(100% - 32px);margin:10px 16px}.scr .fin{margin:10px 16px}
+.scr .lastscan{margin:10px 16px}.lastscan:empty{display:none}.strip h2{white-space:nowrap}
+#mnClose{position:sticky;bottom:0;flex:none;min-height:52px}
+@media(max-width:350px){.seg{width:60px}.donebar button{font-size:13px;padding:8px 6px}}
+@media(max-height:460px){body.aud{height:auto;min-height:100dvh;overflow:visible}body.aud .cam{min-height:60dvh}body.aud.has main{height:60dvh}}
+#menu{margin:auto 0 0;width:100%;max-width:none;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:88dvh}
+#menu[open]{display:flex;flex-direction:column;gap:12px}
+#menu h3{margin:8px 0 0;font-size:14px;color:var(--sub);font-weight:500}
+#menu .big2{display:grid;grid-template-columns:1fr 1fr;gap:10px}#menu .big2 button{min-height:56px;font-size:17px;font-weight:700}
+#dlg.sheet{margin:auto 0 0;width:100%;max-width:none;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
+#dlg.sheet .act{min-height:56px;font-size:17px;font-weight:700;border:1.5px solid var(--brand);color:var(--brand);background:var(--bg);width:100%}
+#dlg.sheet .act.w{border-color:var(--warn);color:var(--warn)}
+#dlg.sheet p{margin:0;font-size:15px}
 </style>
 <header><div class="wrap">
-  <h1>調剤監査スキャナ <small id="ver">ver 1.3</small></h1>
-  <nav id="tabs">
-    <button data-v="audit" aria-current="true">監査</button>
-    <button data-v="master">マスタ</button>
-    <button data-v="log">履歴</button>
-  </nav>
+  <div class="ttl"><h1 id="rxPatient">処方箋を読んでください</h1><p><span id="rxMeta">調剤監査スキャナ</span><small id="ver">ver 1.5</small></p></div>
+  <button type="button" id="btnMenu">メニュー</button><button type="button" id="btnBack" hidden>監査にもどる</button>
 </div></header>
 
 <style>
@@ -60,23 +84,26 @@ nav button[aria-current=true]{background:#fff;color:#0b4f8a}
 .rx .prog.done{color:var(--ok);font-size:clamp(24px,5vw,34px)}
 .rx .prog.forced{color:var(--warn)}
 button.chg{min-height:40px;padding:4px 10px;font-size:13px;margin-top:4px;white-space:nowrap;flex:none}
-.chgon{grid-column:1/-1;margin-top:8px;padding:8px 10px;border:2px solid var(--warn);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+.chgon{margin:0 16px 10px;padding:8px 10px;border:2px solid var(--warn);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
 .cv{border:2px solid var(--line);border-radius:10px;padding:10px;text-align:center}.cv small{display:block;font-size:14px;font-weight:400}.cv b{display:block;font-size:24px;line-height:1.35}.cv .to{color:var(--warn)}
 .half{border:2px solid var(--ng);border-radius:8px;padding:8px 10px;margin:0}
-#btnEnd{border-color:var(--warn);color:var(--warn)}
+.donebar #btnEnd{border-color:var(--warn);color:var(--warn)}
 .scan{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:16px 0}
 @media(max-width:700px){.scan{grid-template-columns:minmax(0,1fr)}}
 .cam{position:relative;aspect-ratio:4/3;background:#0b1116;border-radius:14px;overflow:hidden;display:grid;place-items:center}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cam .aim{position:absolute;left:14%;right:14%;top:32%;bottom:32%;border:2px solid rgba(255,255,255,.8);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
-.cam .aim.qr{top:16%;bottom:16%;left:50%;right:auto;aspect-ratio:1/1;transform:translateX(-50%);box-shadow:0 0 0 999px rgba(0,0,0,.18)}
-.cam .aim::after{content:attr(data-l);position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);white-space:nowrap;color:#fff;font-size:13px;font-weight:700;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:999px}
-.cam .aim.qr::after{bottom:-32px}
+.cam .aim{position:absolute;left:13%;right:13%;top:26%;bottom:32%;border:2px solid rgba(255,255,255,.8);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none}
+.cam .aim.qr{top:50%;bottom:auto;left:50%;right:auto;width:min(56%,300px);aspect-ratio:1/1;transform:translate(-50%,-50%);box-shadow:0 0 0 999px rgba(0,0,0,.18)}
+.cam .aim::after{content:attr(data-l);position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);white-space:nowrap;color:#fff;font-size:15px;font-weight:700;background:rgba(0,0,0,.6);padding:2px 10px;border-radius:999px}
+.cam .aim.qr::after{bottom:-44px}
 
 .cam .idle{color:#c7d3dc;text-align:center;padding:16px;font-size:14px;z-index:1}
+.cam .idle button{display:block;margin:0 auto 10px;min-height:60px;min-width:220px;font-size:19px}
+.cam .idle span{font-size:15px}
 .cam .idle b{display:block;color:#fff;font-size:17px;margin-bottom:4px}
 .verdict{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px;color:#fff;z-index:3}
 .verdict.show{display:flex;animation:pop .18s ease-out}
+.verdict.mini{bottom:auto;padding:12px 16px}.verdict.mini b{font-size:26px}
 .verdict b{font-size:clamp(40px,10vw,64px);line-height:1}
 .verdict span{font-size:16px;margin-top:8px;max-width:30em}
 @keyframes pop{from{transform:scale(.96);opacity:.4}}
@@ -87,6 +114,13 @@ button.chg{min-height:40px;padding:4px 10px;font-size:13px;margin-top:4px;white-
 .manual input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
 .lastscan{border-left:4px solid var(--line);padding:8px 12px;background:var(--panel);border-radius:0 10px 10px 0;font-size:14px}
 .lastscan.ok{border-color:var(--ok)}
+.hold{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center;color:#fff;padding:24px 20px calc(24px + env(safe-area-inset-bottom));overflow:auto}
+.hold[hidden]{display:none}
+.hold b{font-size:clamp(40px,13vw,64px);line-height:1.1}.hold p{margin:0;text-wrap:balance;font-size:18px;line-height:1.5;max-width:26em}
+.hold div{display:flex;flex-direction:column;gap:12px;width:min(420px,100%);margin-top:20px}
+.hold button{min-height:60px;font-size:19px;font-weight:700;background:transparent;color:#fff;border:2px solid #fff}
+.hold button.pri{background:#fff;color:#15191c;border-color:#fff}
+#dlgOk:disabled{opacity:.4}
 .fin{border:2px solid var(--ok);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .fin b{color:var(--ok);font-size:17px}
 .fin img{width:100%;border-radius:8px;max-height:260px;object-fit:cover}
@@ -100,77 +134,46 @@ button.chg{min-height:40px;padding:4px 10px;font-size:13px;margin-top:4px;white-
 </style>
 <main class="wrap">
 <section class="view on" id="v-audit">
-  <div class="rx">
-    <div><h2 id="rxPatient">処方箋未読込</h2></div>
-    <div class="prog num" id="rxProg">0/0<small>行 照合済</small></div>
-    <div class="meta" id="rxMeta">処方箋のQRコードを読み取ると、ここに処方内容が並びます。</div>
-  </div>
 
-  <div class="scan">
     <div class="cam" id="cam">
       <video id="video" playsinline muted hidden></video>
       <div class="aim" id="aim" hidden></div>
-      <div class="idle" id="camIdle"><b>処方箋QR → 薬品バーコードの順に読み取り</b>カメラ起動後は自動判別します（JAHIS形式QR／GS1データバー・GS1-128）</div>
+      <div class="idle" id="camIdle"><button class="pri" id="btnCam">カメラを開始</button><span id="idleMsg">処方箋のQR、次に薬のバーコードを読みます</span></div>
       <div class="verdict" id="verdict"><b id="vBig"></b><span id="vSmall"></span></div>
     </div>
-    <div class="ctl">
-      <div class="row">
-        <button class="pri" id="btnCam">カメラで連続読取</button>
-        <button type="button" id="btnPhoto">写真を撮って読取</button>
-        <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
-      </div>
-      <form class="manual" id="manForm">
-        <input id="manIn" inputmode="numeric" autocomplete="off" placeholder="GTIN・GS1文字列を手入力">
-        <button>照合</button>
-      </form>
-      <div class="lastscan" id="lastScan">直近の読取はありません</div>
+</section>
+</main>
+
+<style>
+.lines{list-style:none;margin:0;padding:0}
+.ln{border-bottom:1px solid var(--line)}
+.ln>button{width:100%;min-height:64px;border:0;border-radius:0;background:var(--bg);padding:8px 16px;text-align:left;font-weight:400;display:flex;align-items:center;gap:10px}
+.ln>button>span:first-child{flex:1;display:flex;flex-direction:column;gap:1px}
+.ln b{font-size:17px;line-height:1.4}.ln .sub{font-size:13px;color:var(--sub);line-height:1.45}
+.ln .go{font-size:22px;color:var(--sub);line-height:1}
+.ln .flag{align-self:flex-start;font-size:12px;font-weight:700;border:1px solid var(--ng);color:var(--ng);border-radius:4px;padding:0 6px}
+.ln.ok b{color:var(--ok)}
+.dn{width:100%;min-height:46px;border:0;border-radius:0;background:light-dark(#e5f4ea,#12301f);color:light-dark(#0b5e35,#7fe0ab);font-weight:700;font-size:15px;padding:6px 16px;display:flex;justify-content:space-between;align-items:center}
+.donebar{flex:none;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px}
+.donebar button{flex:1 1 auto;font-size:15px;font-weight:700;padding:8px 10px;background:var(--bg);border:1.5px solid light-dark(#8b9aa5,#6c7b86)}
+</style>
+<div class="wrap" id="auditLines">
+  <div class="strip" id="strip" hidden><h2 id="leftN"></h2><div class="prog num" id="rxProg"></div></div>
+  <div class="scr" id="scr">
       <button id="btnReg" hidden>未登録の包装をこの処方の薬として登録</button>
       <div class="fin" id="finPanel" hidden>
         <b>最終写真</b><span id="finMsg" class="muted"></span>
         <img id="finImg" alt="最終写真" hidden>
         <div class="row"><button class="pri" id="finShot">最終写真を撮る</button><button id="finFile">写真を選ぶ</button></div>
+        <button id="finNext">次の処方箋へ</button>
         <input type="file" id="finIn" accept="image/*" capture="environment" hidden><input type="file" id="finPick" accept="image/*" hidden>
       </div>
-      <div class="snd">
-        <label><input type="checkbox" id="sFx" checked> 効果音</label>
-        <label><input type="checkbox" id="sVo"> 音声で読み上げ</label>
-        <button id="tOk">OK音</button><button id="tNg">NG音</button><button id="tDone">完了音</button>
-      </div>
-      <details class="more"><summary>詳細（テスト・トラブル時用）</summary>
-        <div class="row" style="margin-top:8px"><button id="btnPaste">処方箋テキスト貼付</button><button id="btnDemo">デモ処方を読込</button></div>
-        <p class="muted" id="camNote" style="margin:8px 0 0"></p>
-      </details>
-    </div>
+    <ul class="lines" id="lines"></ul>
+    <button type="button" class="dn" id="dnBtn" aria-expanded="false" hidden></button>
+    <ul class="lines" id="dnLines" hidden></ul>
+      <div class="lastscan" id="lastScan"></div>
   </div>
-</section>
-</main>
-
-<style>
-.lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-.ln{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
-.ln .st{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;background:var(--line);margin-top:2px}
-.ln.ok .st{background:var(--ok)}.ln.over .st,.ln.ng .st{background:var(--ng)}.ln.partial .st{background:var(--warn)}
-.ln h3{margin:0;font-size:17px;line-height:1.35}
-.ln .sub{font-size:13px;color:var(--sub)}
-.ln .flag{display:inline-block;font-size:12px;border:1px solid var(--ng);color:var(--ng);border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:2px;white-space:nowrap}
-.ln .qty{text-align:right;font-size:16px;font-weight:700;line-height:1.1;color:var(--sub);white-space:nowrap}
-.ln.ok .qty{color:var(--ok)}
-.ln.ok h3{color:var(--ok)}
-.ln.ok{background:color-mix(in srgb,var(--ok) 7%,transparent)}
-.ln .qty small{font-size:13px;font-weight:400;color:var(--sub)}
-.meter{grid-column:2/-1;height:8px;background:var(--panel);border-radius:4px;overflow:hidden}
-.meter i{display:block;height:100%;background:var(--warn);border-radius:4px}
-.ln.ok .meter i{background:var(--ok)}.ln.over .meter i{background:var(--ng)}
-.picks{grid-column:2/-1;display:flex;flex-direction:column;gap:2px;font-size:13px}
-.picks div{display:flex;gap:8px;justify-content:space-between}
-.adj{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap}
-.adj button{min-height:36px;padding:4px 10px;font-size:14px}
-.donebar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;margin-top:8px}
-.donebar span{flex:1;font-size:14px;color:var(--sub)}
-</style>
-<div class="wrap" id="auditLines">
-  <ul class="lines" id="lines"></ul>
-  <div class="donebar"><span id="doneMsg">処方箋QRを読み取ってください</span><button id="btnEnd" hidden>監査を終了</button><button id="btnReset">処方をクリア</button></div>
+  <div class="donebar" id="bar"><button type="button" id="btnPhoto">写真で読む</button><button type="button" id="btnEnd" hidden>読めない・途中で終わる</button><input type="file" id="photoIn" accept="image/*" capture="environment" hidden></div>
 </div>
 
 <style>
@@ -203,10 +206,12 @@ h2.sec{font-size:clamp(24px,4vw,32px);margin:20px 0 4px;letter-spacing:-.02em;li
       <div id="mResult" class="muted"></div>
     </div>
   </div>
+  <div id="aSec" hidden>
   <h2 class="sec">採用品リスト（任意）</h2>
   <p style="margin:0;font-size:15px;font-weight:500" id="aStat"></p>
   <p class="muted" style="margin:4px 0 0">レセコンの「調剤実績」CSVを取り込むと、採用銘柄と違う薬を読んだときに確認を出します。入れなくても、これまでどおり使えます。上のマスタとは別に保存されます。</p>
   <div class="row" style="margin:8px 0 20px"><button id="aImport">採用品リストを取り込む</button><input type="file" id="aFile" accept=".csv,.txt,text/csv,text/plain" hidden><button id="aDel" hidden>採用品リストを削除</button></div>
+  </div>
 </section>
 
 <section class="view" id="v-log">
@@ -252,6 +257,27 @@ dialog{max-height:88dvh;overflow:auto}
 #dlgForm>.row:last-child{position:sticky;bottom:-16px;background:var(--bg);padding:10px 0 4px;margin-bottom:-4px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:50;max-width:90vw}
 </style>
+<div class="hold" id="hold" role="alertdialog" aria-labelledby="hBig" aria-describedby="hSmall" hidden><b id="hBig"></b><p id="hSmall"></p><div id="hBtns"></div></div>
+<dialog id="menu" aria-label="メニュー">
+  <nav class="big2" id="tabs"><button type="button" data-v="log">履歴</button><button type="button" data-v="master">マスタ</button></nav>
+  <div class="big2"><button type="button" id="btnStop">カメラを止める</button><button type="button" id="btnReset">処方をクリア</button></div>
+  <h3>音</h3>
+      <div class="snd">
+        <label><input type="checkbox" id="sFx" checked> 効果音</label>
+        <label><input type="checkbox" id="sVo"> 音声で読み上げ</label>
+        <button id="tOk">OK音</button><button id="tNg">NG音</button><button id="tDone">完了音</button>
+      </div>
+  <h3>バーコードの番号を手で入力</h3>
+      <form class="manual" id="manForm">
+        <input id="manIn" inputmode="numeric" autocomplete="off" placeholder="14桁の番号">
+        <button>照合</button>
+      </form>
+      <details class="more"><summary>詳細（テスト・トラブル時用）</summary>
+        <div class="row" style="margin-top:8px"><button id="btnPaste">処方箋テキスト貼付</button><button id="btnDemo">デモ処方を読込</button></div>
+        <p class="muted" id="camNote" style="margin:8px 0 0"></p>
+      </details>
+  <button type="button" class="pri" id="mnClose">閉じる</button>
+</dialog>
 <dialog id="dlg"><form method="dialog" id="dlgForm">
   <h3 id="dlgT" style="margin:0 0 8px"></h3>
   <p id="dlgP" class="muted" style="margin:0 0 8px"></p>
@@ -277,7 +303,7 @@ const z2h=s=>String(s??'').replace(/[０-９Ａ-Ｚａ-ｚ．]/g,c=>String.fromC
 const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600);}
-function ask(title,msg,withText,val='',html='',info=false){return new Promise(res=>{const d=$('#dlg');$('#dlgNo').hidden=info;$('#dlgOk').textContent=info?'閉じる':'OK';$('#dlgP').hidden=!msg;$('#dlgT').textContent=title;$('#dlgP').textContent=msg||'';const ta=$('#dlgTa');ta.hidden=!withText;ta.value=val;$('#dlgBody').innerHTML=html;d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?(withText?ta.value:true):null);try{d.showModal()}catch{res(null)}});}
+function ask(title,msg,withText,val='',html='',info=false){return new Promise(res=>{const d=$('#dlg');$('#dlgNo').hidden=info;$('#dlgOk').textContent=info?'閉じる':'OK';$('#dlgOk').disabled=false;$('#dlgP').hidden=!msg;$('#dlgT').textContent=title;$('#dlgP').textContent=msg||'';const ta=$('#dlgTa');ta.hidden=!withText;ta.value=val;$('#dlgBody').innerHTML=html;d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?(withText?ta.value:true):null);try{d.showModal()}catch{res(null)}});}
 const gtinCheck=b=>{let s=0;const r=b.split('').reverse();r.forEach((c,i)=>s+=(+c)*(i%2?1:3));return String((10-s%10)%10);};
 const normGtin=g=>{g=String(g||'').replace(/\D/g,'');if(g.length===13||g.length===12||g.length===8)g=g.padStart(14,'0');return g.length===14?g:'';};
 
@@ -447,24 +473,37 @@ function parseGS1(raw){let s=String(raw).replace(/^\](C1|e0|d2|Q3|C0)/,'').repla
 let RX=null,pendReg=null;const seen=new Map();
 const KIND={same:'処方と同一品',generic:'一般名処方の該当品',equiv:'同成分・同規格（銘柄変更）',form:'類似する別剤形（剤形変更）',exc:'一般名処方の該当品（目視確認）',excok:'一般名処方の該当品（確認済み）',str:'規格変更（目視確認）'};
 const lineState=l=>l.picks.length?'ok':'pending';
+let dnOpen=false,shown='';
+const useTx=l=>`${l.usage||FORM[l.form]||''}　${fmtN(l.dose)}${l.unit}${[1,2,4].includes(l.form)?` × ${l.days}${l.form===2?'回':'日'}`:''}`;
+function rowHtml(l,i,ok){const flags=ok?'':[...l.sup.filter(x=>SUP[x.t]).map(x=>`<span class="flag">${esc(SUP[x.t])}</span>`),l.unresolved?'<span class="flag">マスタ未対応コード</span>':''].join('');
+ return `<li class="ln${ok?' ok':''}"><button type="button" data-a="open" data-i="${i}"><span><b>${ok?'✓ ':''}${esc(l.name.replace(/^【般】/,''))}</b><span class="sub">${esc(useTx(l))}</span>${flags}</span><span class="go" aria-hidden="true">›</span></button>${l.chg&&!ok&&!RX.done?`<div class="chgon"><span>規格変更：別の規格のバーコードを読んでください</span><button type="button" class="chg" data-a="unchg" data-i="${i}">やめる</button></div>`:''}</li>`;}
 function render(){
- const box=$('#lines'),bar=$('#rxProg');
- if(!RX){$('#btnEnd').hidden=true;box.innerHTML='';$('#rxPatient').textContent='処方箋未読込';$('#rxMeta').textContent='処方箋のQRコードを読み取ると、ここに処方内容が並びます。';bar.className='prog num';bar.innerHTML='0/0<small>品目 照合済</small>';$('#doneMsg').textContent='処方箋QRを読み取ってください';return;}
- const st=RX.lines.map(lineState),ok=st.filter(s=>s==='ok').length;
- $('#rxPatient').textContent=(RX.pt||'患者名なし')+' 様';
- $('#rxMeta').textContent=[RX.hosp,RX.doc&&('医師 '+RX.doc),RX.date&&('交付 '+fmtD(RX.date)),RX.ver,RX.note].filter(Boolean).join('　');
- bar.className='prog num'+(RX.done?(RX.forced?' done forced':' done'):'');bar.innerHTML=RX.done?(RX.forced?'強制終了':'監査完了')+'<small>'+esc(RX.doneAt.slice(11))+' 記録済</small>':`${ok}/${RX.lines.length}<small>品目 照合済</small>`;
- box.innerHTML=RX.lines.map((l,i)=>{const s=st[i];
-  const flags=[l.generic?'<span class="flag" style="border-color:var(--brand);color:var(--brand)">一般名</span>':'',...l.sup.filter(x=>SUP[x.t]).map(x=>`<span class="flag">${esc(SUP[x.t])}</span>`),l.unresolved?'<span class="flag">マスタ未対応コード</span>':''].join('');
-  return `<li class="ln ${s}"><div class="st">${s==='ok'?'✓':i+1}</div>
-  <div><h3>${esc(l.name)}${flags}</h3><div class="sub">Rp${esc(l.rp)} ${esc(FORM[l.form]||'')}・${esc(l.usage)}　${esc(fmtN(l.dose))}${esc(l.unit)}${[1,2,4].includes(l.form)?` × ${esc(l.days)}${l.form===2?'回':'日'}`:''}</div></div>
-  <div class="qty">${s==='ok'?'OK':'未照合'}${s!=='ok'&&!RX.done&&!l.chg&&isTab(l.unit)?`<br><button type="button" class="chg" data-a="chg" data-i="${i}">規格変更</button>`:''}</div>
-  ${l.chg&&s!=='ok'&&!RX.done?`<div class="chgon"><span>規格変更：別の規格のバーコードを読んでください</span><button type="button" class="chg" data-a="unchg" data-i="${i}">やめる</button></div>`:''}
-  ${l.picks.length?`<div class="picks">${l.picks.map(p=>`<div><span>${esc(p.name)}${p.lot?`　Lot ${esc(p.lot)}`:''}${p.exp?`　期限 ${esc(p.exp)}`:''}</span><span>${esc(KIND[p.kind]||'')}${p.note?'<br>'+esc(p.note):''}${p.ad?'<br>'+esc(p.ad):''}</span></div>`).join('')}</div>`:''}
-  ${l.picks.length&&!RX.done?`<div class="adj"><button data-a="undo" data-i="${i}">この照合を取消</button></div>`:''}</li>`;}).join('');
- const ng=RX.ev.length;
- $('#btnEnd').hidden=RX.done;$('#doneMsg').textContent=RX.done?(RX.forced?'強制終了として履歴に記録しました。次の処方箋QRを読んでください':'監査完了・履歴に記録しました。次の処方箋QRを読んでください'):`あと ${RX.lines.length-ok} 品目${ng?`　（NG ${ng}件を記録中）`:''}`;
+ const has=!!RX;document.body.classList.toggle('has',has);$('#strip').hidden=!has;$('#dnBtn').hidden=true;$('#dnLines').hidden=true;
+ $('#idleMsg').textContent=has&&!RX.done?'次は、薬のバーコードを読みます':'処方箋のQR、次に薬のバーコードを読みます';
+ if(!has){dnOpen=false;$('#btnEnd').hidden=true;$('#btnPhoto').hidden=$('#bar').hidden=false;shown='';$('#btnPhoto').textContent='読みにくいとき：写真を撮って読む';showFin();$('#lines').innerHTML='';$('#dnLines').innerHTML='';$('#rxProg').innerHTML='0/0';headTx();return;}
+ const key=lastRxText.length+'/'+(RX.pt||'')+'/'+!!RX.done;if(key!==shown){shown=key;dnOpen=false;$('#scr').scrollTop=0;}
+ const st=RX.lines.map(lineState),n=RX.lines.length,ok=st.filter(s=>s==='ok').length,ng=RX.ev.length;headTx();
+ $('#leftN').innerHTML=(RX.done?(RX.forced?`途中で終了・残り${n-ok}`:'監査完了'):`あと ${n-ok} 品目`)+(ng?`<small>NG ${ng}件</small>`:'');
+ $('#rxProg').innerHTML=(RX.done?'':`<span class="seg${n>12?' many':''}" aria-hidden="true">${st.map((x,i)=>`<i class="${i<ok?'on':''}"></i>`).join('')}</span>`)+`<span>${ok}/${n}</span>`;
+ $('#lines').innerHTML=RX.lines.map((l,i)=>st[i]==='ok'?'':rowHtml(l,i,false)).join('');
+ $('#dnLines').innerHTML=RX.lines.map((l,i)=>st[i]==='ok'?rowHtml(l,i,true):'').join('');
+ if(ok){const d=$('#dnBtn');d.hidden=false;d.setAttribute('aria-expanded',dnOpen);d.innerHTML=`<span>✓ 照合済み ${ok}品目</span><span>${dnOpen?'閉じる':'見る'}</span>`;$('#dnLines').hidden=!dnOpen;}
+ $('#btnEnd').hidden=$('#btnPhoto').hidden=$('#bar').hidden=RX.done;$('#btnPhoto').textContent='写真で読む';
  save();showFin();}
+/* 上の帯：監査中は患者名、それ以外の画面ではその画面の名前 */
+let view='audit';
+function headTx(){const v=view!=='audit';$('#btnMenu').hidden=v;$('#btnBack').hidden=!v;
+ $('#rxPatient').textContent=v?(view==='log'?'履歴':'マスタ'):RX?(RX.pt||'患者名なし')+' 様':'処方箋を読んでください';
+ $('#rxMeta').textContent=!v&&RX?[RX.hosp,RX.date&&fmtD(RX.date).replace(/^\d{4}\/0?(\d+)\/0?(\d+)$/,'$1/$2 交付')].filter(Boolean).join('　'):'調剤監査スキャナ';}
+/* 薬をタップしたときの詳細 */
+async function openLine(i){const l=RX.lines[i];if(!l||asking)return;const ok=l.picks.length>0,live=!RX.done;let act='';asking=true;const d=$('#dlg');d.classList.add('sheet');
+ const fl=[l.generic?'一般名処方':'',...l.sup.filter(x=>SUP[x.t]).map(x=>SUP[x.t]),l.unresolved?'マスタ未対応コード':''].filter(Boolean).join('・');
+ const pr=ask(l.name,'',false,'',`<p>${esc(useTx(l))}</p>${fl?`<p>${esc(fl)}</p>`:''}`+(ok?l.picks.map(p=>`<p style="color:var(--ok)"><b>✓ ${esc(p.name)}</b><br>${esc(KIND[p.kind]||'')}${p.note?'<br>'+esc(p.note):''}${p.ad?'<br>'+esc(p.ad):''}${p.lot?`<br>Lot ${esc(p.lot)}`:''}${p.exp?`　期限 ${esc(p.exp)}`:''}</p>`).join(''):'<p class="muted">まだ照合していません</p>')
+  +(live&&ok?'<button type="button" class="act w" data-x="undo">この照合を取り消す</button>':'')+(live&&!ok&&!l.chg&&isTab(l.unit)?'<button type="button" class="act" data-x="chg">規格を変えて調剤する（半錠も可）</button>':''),true);
+ $('#dlgBody').onclick=e=>{const b=e.target.closest('[data-x]');if(b){act=b.dataset.x;d.close();}};
+ await pr;$('#dlgBody').onclick=null;d.classList.remove('sheet');asking=false;if(!act||!RX||RX.done||RX.lines[i]!==l)return;
+ if(act==='chg'){const no=noStr(l);if(no){ask('規格変更できません',`${l.name}：${no}。`,false,'','',true);return;}l.chg=true;last('warn',`規格変更：${l.name} の代わりに使う薬を読んでください`);}else l.picks.pop();
+ seen.clear();render();if(act==='chg')document.querySelector('.chgon')?.scrollIntoView({block:'nearest'});}
 const fmtN=n=>Number.isInteger(n)?String(n):String(+n.toFixed(3));
 const fmtD=d=>/^\d{8}$/.test(d)?`${d.slice(0,4)}/${d.slice(4,6)}/${d.slice(6)}`:d;
 function save(){if(RX)RX.savedAt=Date.now();kvSet('rx',RX)}
@@ -473,14 +512,17 @@ async function record(result,reason=''){if(!RX)return;
  const id=Date.now();if(RX)RX.logId=id;LOG.push({id,t:stamp(),result,reason,pt:RX.pt,hosp:RX.hosp,date:RX.date,lines:RX.lines.map(l=>({rx:l.name,picks:l.picks})),ev:RX.ev});
  if(!await kvSet('log',LOG))ask('履歴を保存できませんでした','このままアプリを閉じると今回の記録が消えます。'+saveWhy(),false,'','',true);}
 async function forceEnd(){if(!RX||RX.done)return;const left=RX.lines.filter(l=>!l.picks.length);
- const html=`<label class="field">理由<select id="feR"><option>読み取れない包装（目視で確認）</option><option>在庫不足・後日お渡し</option><option>疑義照会中</option><option>患者都合（受け取り辞退など）</option><option>その他</option></select></label><label class="field">メモ（任意）<input id="feM" placeholder="例：残り7錠は明日お渡し"></label>`;
- const ok=await ask('監査を終了する',`未照合が${left.length}品目あります：${left.map(l=>l.name).join('、')}。未照合のまま「強制終了」として履歴に記録します。`,false,'',html);if(!ok)return;
+ const html=`<label class="field">理由<select id="feR"><option value="">選んでください</option><option>読み取れない包装（目視で確認）</option><option>在庫不足・後日お渡し</option><option>疑義照会中</option><option>患者都合（受け取り辞退など）</option><option>その他</option></select></label><label class="field">メモ（任意）<input id="feM" placeholder="例：残り7錠は明日お渡し"></label>`;
+ const pr=ask('監査を終了する',`未照合が${left.length}品目あります：${left.map(l=>l.name).join('、')}。未照合のまま「強制終了」として履歴に記録します。`,false,'',html);$('#dlgOk').textContent='未照合のまま終了';$('#dlgOk').disabled=true;$('#feR').onchange=()=>{$('#dlgOk').disabled=!$('#feR').value;};const ok=await pr;if(!ok)return;
  const reason=[$('#feR').value,$('#feM').value.trim()].filter(Boolean).join('：');
- RX.done=true;RX.forced=true;RX.doneAt=stamp();await record('強制終了',reason);render();sound('rx','監査を終了しました');show('warn','強制終了',`未照合 ${left.length}品目。理由：${reason}`,2200);last('warn',`強制終了：${reason}`);showFin();}
-async function complete(){RX.done=true;RX.doneAt=stamp();await record('完了');render();sound('done','監査完了。写真を撮ってください');show('ok','監査完了',`${RX.pt||''} 様　${RX.lines.length}品目すべて照合OK。履歴に記録しました`,2600);last('ok',`監査完了：${RX.pt||''} ${RX.lines.length}品目（履歴に記録）`);showFin();}
-let lastRxText='';
+ RX.done=true;RX.forced=true;RX.doneAt=stamp();await record('強制終了',reason);render();sound('rx','監査を終了しました');hold('warn','未照合のまま終了',`未照合 ${left.length}品目。理由：${reason}`,doneBtns());last('warn',`強制終了：${reason}`);showFin();}
+async function complete(){RX.done=true;RX.doneAt=stamp();await record('完了');render();sound('done','監査完了。写真を撮ってください');hold('ok','監査完了',`${RX.pt||''} 様　${RX.lines.length}品目すべて照合OK。履歴に記録しました`,doneBtns());last('ok',`監査完了：${RX.pt||''} ${RX.lines.length}品目（履歴に記録）`);showFin();}
+let lastRxText='',swNo={text:'',t:0};
 async function loadRx(text,note=''){if(text===lastRxText&&RX)return;
- try{const rx=parseRx(text);rx.ev=[];lastRxText=text;
+ if(!RX&&lastDone&&lastDone.text===text&&Date.now()-lastDone.t<15000)return;if(text===swNo.text&&Date.now()-swNo.t<8000)return;
+ try{const rx=parseRx(text);rx.ev=[];
+  if(RX&&!RX.done&&!(RX.pt===rx.pt&&RX.date===rx.date)&&(RX.lines.some(l=>l.picks.length)||RX.ev.length)){if(asking)return;asking=true;const pr=ask('別の処方箋を読みました',`${RX.pt||''} 様の監査が途中です。${rx.pt||''} 様の処方箋に切り替えますか？切り替えると、途中の監査は「中断」として履歴に残ります。`);$('#dlgOk').textContent='切り替える';$('#dlgNo').textContent='今の監査を続ける';const ok=await pr;$('#dlgNo').textContent='キャンセル';asking=false;if(!ok){swNo={text,t:Date.now()};qrSA.clear();rxBuf=null;return;}}
+  lastRxText=text;
   if(RX&&!RX.done&&RX.pt===rx.pt&&RX.date===rx.date){for(const l of rx.lines){const o=RX.lines.find(x=>x.rp===l.rp&&x.seq===l.seq&&x.code===l.code);if(o)l.picks=o.picks;}rx.ev=RX.ev;}
   else{if(RX&&!RX.done&&(RX.lines.some(l=>l.picks.length)||RX.ev.length))await record('中断');seen.clear();}
   rx.note=note;RX=rx;render();sound('rx');show('ok','処方箋OK',`${rx.lines.length}品目${note?'（'+note+'）':''}`);last('ok',`処方箋読込：${rx.pt||''} ${rx.lines.length}品目${note?'　'+note:''}`);}
@@ -560,20 +602,20 @@ async function askExc(it,l,p){asking=true;const cur=RX;sound('ng','確認して�
  if(!ok){ngEv('区分違い（目視）',p,it.n);last('ng',`区分違い：${it.n}`);return false;}
  EXU[excKey(it,l)]=stamp();kvSet('exu',EXU);return true;}
 async function judge(code){
- if(asking)return;
+ if(asking||held)return;
  const p=parseGS1(code);if(!p)return show('warn','不明コード',String(code).slice(0,40));
  if(!RX)return show('warn','先に処方箋',`処方箋QRを先に読んでください（GTIN ${p.gtin}）`);
  if(RX.done)return show('warn','監査終了済み','次の処方箋QRを読んでください');
  const k=p.gtin+(p.lot||''),now=Date.now();if(now-(seen.get(k)||0)<2000)return;seen.set(k,now);
  const it=IX.g.get(p.gtin);
- if(!it){sound('ng','未登録です');show('ng','未登録品',`GTIN ${p.gtin} はマスタにありません`);ngEv('未登録',p);pendReg=p;const b=$('#btnReg');b.hidden=false;b.textContent=`未登録 ${p.gtin} を処方の薬として登録`;return last('ng',`未登録 GTIN ${p.gtin}`);}
+ if(!it){sound('ng','未登録です');ngHold(p,'未登録品',`GTIN ${p.gtin} はマスタにありません`,['処方の薬として登録する',()=>$('#btnReg').click()]);ngEv('未登録',p);pendReg=p;const b=$('#btnReg');b.hidden=false;b.textContent=`未登録 ${p.gtin} を処方の薬として登録`;return last('ng',`未登録 GTIN ${p.gtin}`);}
  const expd=p.exp&&+('20'+p.exp.slice(0,4)+(p.exp.slice(4)==='00'?'31':p.exp.slice(4)))<today();
  const cs=candidates(it),okc=cs.filter(c=>c.ok);
  const sd=!cs.length&&RX.lines.find(l=>!l.picks.length&&strDiff(l,it));
- if(sd){sound('ng','規格が違います');show('ng','規格違い',`処方は ${lineNm(sd)}。読んだ薬は ${it.n}`);ngEv('規格違い',p,it.n);return last('ng',`規格違い：${it.n}`);}
- if(!cs.length){sound('ng','処方外です');show('ng','処方外',`${it.n} は処方にありません`);ngEv('処方外',p,it.n);return last('ng',`処方外：${it.n}`);}
- if(!okc.length){const c=cs[0];if(c.kind==='str'){sound('ng','規格変更できません');show('ng','規格変更できません',c.why,3500);ngEv('規格変更不可',p,it.n);return last('ng',`規格変更できません：${it.n}（${c.why}）`);}sound('ng',c.why==='別剤形の先発品'?'剤形が違います':'変更不可です');show('ng',c.why==='別剤形の先発品'?'剤形違い':'変更不可',`${c.l.name} に ${it.n} は使えません（${c.why}）`);ngEv(c.why==='別剤形の先発品'?'剤形違い':c.why+'違反',p,it.n);return last('ng',`${c.why}：${it.n}`);}
- if(expd){sound('ng','期限切れです');show('ng','期限切れ',`${it.n}　期限 20${p.exp.slice(0,2)}/${p.exp.slice(2,4)}`);ngEv('期限切れ',p,it.n);return last('ng',`期限切れ：${it.n}`);}
+ if(sd){sound('ng','規格が違います');ngHold(p,'規格違い',`処方は ${lineNm(sd)}。読んだ薬は ${it.n}`);ngEv('規格違い',p,it.n);return last('ng',`規格違い：${it.n}`);}
+ if(!cs.length){sound('ng','処方外です');ngHold(p,'処方外',`${it.n} は処方にありません`);ngEv('処方外',p,it.n);return last('ng',`処方外：${it.n}`);}
+ if(!okc.length){const c=cs[0];if(c.kind==='str'){sound('ng','規格変更できません');ngHold(p,'規格変更できません',c.why);ngEv('規格変更不可',p,it.n);return last('ng',`規格変更できません：${it.n}（${c.why}）`);}sound('ng',c.why==='別剤形の先発品'?'剤形が違います':'変更不可です');ngHold(p,c.why==='別剤形の先発品'?'剤形違い':'変更不可',`${c.l.name} に ${it.n} は使えません（${c.why}）`);ngEv(c.why==='別剤形の先発品'?'剤形違い':c.why+'違反',p,it.n);return last('ng',`${c.why}：${it.n}`);}
+ if(expd){sound('ng','期限切れです');ngHold(p,'期限切れ',`${it.n}　期限 20${p.exp.slice(0,2)}/${p.exp.slice(2,4)}`);ngEv('期限切れ',p,it.n);return last('ng',`期限切れ：${it.n}`);}
  /* まだ照合していない行を優先（内服と頓服に同じ薬がある場合など） */
  const c=okc.find(x=>!x.l.picks.length);
  if(!c){sound('ok','照合済みです');show('ok','照合済み',`${it.n} はすでに照合済みです`);return last('ok',`照合済み：${it.n}`);}
@@ -585,10 +627,20 @@ async function judge(code){
  if(!left)return complete();
  const more=okc.some(x=>x!==c&&!x.l.picks.length);
  render();sound('ok',more?'オーケー。同じ薬がもう1行あります':'オーケー');show('ok','OK',`${it.n}　${KIND[c.kind]}${more?'　※同じ薬の行がもう1つあります（頓服など）。2秒おいてもう一度読んでください':'　あと'+left+'品目'}`,more?2600:0);
- last(c.kind==='same'?'ok':'warn',`${KIND[c.kind]}：${it.n}（Rp${c.l.rp}）`);}
+ last('ok',`${KIND[c.kind]}：${it.n}（Rp${c.l.rp}）`);}
 
+/* 押すまで消えない画面。表示中はカメラの読取を止める（NGの見逃し・完了直後の切り替わりを防ぐ） */
+let held=false;
+function hold(kind,big,small,btns){held=true;const h=$('#hold');$('#verdict').className='verdict';h.style.background=`var(--${kind})`;$('#hBig').textContent=big;$('#hSmall').textContent=small;const box=$('#hBtns');box.innerHTML='';
+ btns.forEach(([t,fn],i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;if(!i)b.className='pri';b.onclick=()=>{h.hidden=true;held=false;fn&&fn();};box.append(b);});h.hidden=false;}
+const ngHold=(p,big,small,extra)=>hold('ng',big,small,[['確認した',()=>seen.set(p.gtin+(p.lot||''),Date.now()+1500)],...(extra?[extra]:[])]);
+const camLocked=()=>held||asking||menuOpen||!!(RX&&RX.done&&!RX.next);
+/* 次の処方箋へ：直前と同じ処方箋がまだ写っていても、しばらくは読み込まない */
+let lastDone=null;
+function nextRx(){lastDone={text:lastRxText,t:Date.now()};RX=null;lastRxText='';qrSA.clear();rxBuf=null;seen.clear();render();last('ok','次の処方箋QRを読んでください');scrollTo(0,0);}
+const doneBtns=()=>[['最終写真を撮る',()=>openPV(RX.logId)],['写真を撮らずに次の処方箋へ',nextRx]];
 /* 表示・音 */
-function show(kind,big,small,ms){const v=$('#verdict');v.className='verdict show';v.style.background=`color-mix(in srgb,var(--${kind}) 100%,transparent)`;$('#vBig').textContent=big;$('#vSmall').textContent=small;clearTimeout(show.h);show.h=setTimeout(()=>v.className='verdict',ms||(kind==='ok'?900:2200));}
+function show(kind,big,small,ms){const v=$('#verdict');v.className='verdict show'+(/^QR /.test(big)?' mini':'');v.style.background=`color-mix(in srgb,var(--${kind}) 100%,transparent)`;$('#vBig').textContent=big;$('#vSmall').textContent=small;clearTimeout(show.h);show.h=setTimeout(()=>v.className='verdict',ms||(kind==='ok'?900:2200));}
 function last(kind,msg){const e=$('#lastScan');e.className='lastscan '+kind;e.textContent=stamp().slice(11)+'　'+msg;}
 /* ========== 音（OK・NG・完了で別の音。iPhoneの消音スイッチ対策込み） ========== */
 let ac=null;const SET={fx:true,voice:false};
@@ -625,31 +677,72 @@ function enhance(d,w,h,mode){const n=w*h,g=new Float32Array(n),a=new Float32Arra
  const kx=mode===3?4:mode===2?3:1,ky=mode>1?3:1;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let q=Math.max(0,x-(kx>>1)),e=Math.min(w-1,x-(kx>>1)+kx-1);q<=e;q++){const z=b[y*w+q];if(z>v)v=z;}a[y*w+x]=v;}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let q=Math.max(0,y-(ky>>1)),e=Math.min(h-1,y-(ky>>1)+ky-1);q<=e;q++){const z=a[q*w+x];if(z>v)v=z;}const j=(y*w+x)*4;d[j]=d[j+1]=d[j+2]=v;}}
+/* ぼけ・にじみの復元：白黒が決まっているマス（目印・位置合わせ・タイミング・型番）を手本に、この画像のぼけ方を最小二乗で求めて全マスを判定し直す。
+   d:RGBA, pos:四隅, ver:型番 → きれいに描き直したQRの画像（1マス4px）を試す分だけ返す */
+function restoreQR(d,w,h,pos,ver){
+ const N=17+4*ver,G=new Float32Array(w*h);for(let i=0,j=0;i<G.length;i++,j+=4)G[i]=d[j]*.299+d[j+1]*.587+d[j+2]*.114;
+ const at=(x,y)=>{x=Math.min(w-1.001,Math.max(0,x));y=Math.min(h-1.001,Math.max(0,y));const a=x|0,b=y|0,u=x-a,v=y-b,o=b*w+a;return (G[o]*(1-u)+G[o+1]*u)*(1-v)+(G[o+w]*(1-u)+G[o+w+1]*u)*v;};
+ const solve=(A,b,n)=>{for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];const q=A[i][i]||1e-9;for(let r=i+1;r<n;r++){const f=A[r][i]/q;if(!f)continue;for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i];}}
+  const x=new Array(n).fill(0);for(let i=n-1;i>=0;i--){let t=b[i];for(let c=i+1;c<n;c++)t-=A[i][c]*x[c];x[i]=t/(A[i][i]||1e-9);}return x;};
+ const homo=P=>{const A=Array.from({length:8},()=>new Array(8).fill(0)),B=new Array(8).fill(0);for(const [u,v,x,y,k=1] of P)for(const [r,t] of [[[u,v,1,0,0,0,-u*x,-v*x],x],[[0,0,0,u,v,1,-u*y,-v*y],y]])for(let i=0;i<8;i++){B[i]+=k*r[i]*t;for(let j=0;j<8;j++)A[i][j]+=k*r[i]*r[j];}return solve(A,B,8);};
+ const map=(H,u,v)=>{const z=H[6]*u+H[7]*v+1;return [(H[0]*u+H[1]*v+H[2])/z,(H[3]*u+H[4]*v+H[5])/z];};
+ /* 座標は N で割って計算を安定させる */
+ const c=[[0,0,pos.topLeft],[1,0,pos.topRight],[0,1,pos.bottomLeft],[1,1,pos.bottomRight]].map(([u,v,p])=>[u,v,p.x,p.y]);let H=homo(c);const mm=(u,v)=>map(H,u/N,v/N);
+ /* 白黒が決まっているマス */
+ const K=new Int8Array(N*N),set=(x,y,b)=>{if(x>=0&&y>=0&&x<N&&y<N)K[y*N+x]=b?1:-1;};
+ for(let i=8;i<N-8;i++){set(i,6,i%2===0);set(6,i,i%2===0);}
+ const st=ver===1?0:Math.floor(ver/7)+2,al=[];if(st){const step=ver===32?26:Math.ceil((N-13)/(2*st-2))*2;al.push(6);const t=[];for(let i=0;i<st-1;i++)t.unshift(N-7-i*step);al.push(...t);}
+ const marks=[];
+ for(const y of al)for(const x of al){if(x===6&&y===6||x===6&&y===N-7||x===N-7&&y===6)continue;for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)set(x+b,y+a,Math.max(Math.abs(a),Math.abs(b))!==1);marks.push([x,y,2]);}
+ for(const [X,Y] of [[3,3],[N-4,3],[3,N-4]]){for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++){const m=Math.max(Math.abs(a),Math.abs(b));set(X+b,Y+a,m!==2&&m!==4);}marks.push([X,Y,3]);}
+ if(ver>=7){let r=ver;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const bits=ver<<12|r;for(let i=0;i<18;i++){const b=bits>>i&1,p=N-11+i%3,q=i/3|0;set(p,q,b);set(q,p,b);}}
+ set(8,N-8,1);
+ /* 目印の位置を少しずつ合わせ直す（紙の反り・傾き対策） */
+ for(let it=0;it<2;it++){const P=[];for(const [X,Y,R] of marks){let best=-1e9,bx=0,by=0;for(let dy=-1;dy<=1.01;dy+=.2)for(let dx=-1;dx<=1.01;dx+=.2){let s=0,n=0,sw=0,nb=0;for(let a=-R;a<=R;a++)for(let b=-R;b<=R;b++){const [x,y]=mm(X+b+.5+dx,Y+a+.5+dy),g=at(x,y);if(K[(Y+a)*N+X+b]>0){s+=g;nb++;}else{sw+=g;n++;}}const q=sw/n-s/nb-(dx*dx+dy*dy)*3;if(q>best){best=q;bx=dx;by=dy;}}
+   const [x,y]=mm(X+.5+bx,Y+.5+by);P.push([(X+.5)/N,(Y+.5)/N,x,y,1]);}H=homo(P.concat(c.map(q=>[...q,.02])));}
+ /* 残ったずれは近くの目印から補間 */
+ const off=marks.map(([X,Y,R])=>{let best=-1e9,o=[X,Y,0,0];for(let dy=-.6;dy<=.61;dy+=.15)for(let dx=-.6;dx<=.61;dx+=.15){let s=0,n=0,sw=0,nb=0;for(let a=-R;a<=R;a++)for(let b=-R;b<=R;b++){const [x,y]=mm(X+b+.5+dx,Y+a+.5+dy),g=at(x,y);if(K[(Y+a)*N+X+b]>0){s+=g;nb++;}else{sw+=g;n++;}}const q=sw/n-s/nb-(dx*dx+dy*dy)*3;if(q>best){best=q;o=[X,Y,dx,dy];}}return o;});
+ const Q=N+4,S=new Float32Array(Q*Q);for(let y=-2;y<N+2;y++)for(let x=-2;x<N+2;x++){let ox=0,oy=0,t=0;for(const o of off){const e=1/((x-o[0])**2+(y-o[1])**2+4);ox+=o[2]*e;oy+=o[3]*e;t+=e;}const [a,b]=mm(x+.5+(t?ox/t:0),y+.5+(t?oy/t:0));S[(y+2)*Q+x+2]=at(a,b);}
+ /* 明るさのむらをならす */
+ const L=new Float32Array(Q*Q),r0=6;for(let y=0;y<Q;y++)for(let x=0;x<Q;x++){let t=0,n=0,sq=0;for(let a=Math.max(0,y-r0);a<=Math.min(Q-1,y+r0);a++)for(let b=Math.max(0,x-r0);b<=Math.min(Q-1,x+r0);b++){const g=S[a*Q+b];t+=g;sq+=g*g;n++;}t/=n;L[y*Q+x]=(S[y*Q+x]-t)/Math.sqrt(sq/n-t*t+9);}
+ const F=[];for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)F.push(a*Q+b);const nf=F.length+1,out=[];
+ const fit=(lab,wt)=>{const A=Array.from({length:nf},()=>new Float64Array(nf)),B=new Array(nf).fill(0),f=new Float64Array(nf);let n=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,k=wt[i];if(!k)continue;n+=k;const o=(y+2)*Q+x+2;for(let j=0;j<nf-1;j++)f[j]=L[o+F[j]];f[nf-1]=1;for(let p=0;p<nf;p++){B[p]+=k*f[p]*lab[i];const Ap=A[p],v=k*f[p];for(let q=p;q<nf;q++)Ap[q]+=v*f[q];}}
+  for(let p=0;p<nf;p++){A[p][p]+=n*.004;for(let q=0;q<p;q++)A[p][q]=A[q][p];}const W=solve(A,B,nf),R=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const o=(y+2)*Q+x+2;let t=W[nf-1];for(let j=0;j<nf-1;j++)t+=W[j]*L[o+F[j]];R[y*N+x]=t;}return R;};
+ const draw=R=>{const z=4,m=4,W=(N+2*m)*z,px=new Uint8ClampedArray(W*W*4).fill(255);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(!(K[i]?K[i]>0:R[i]>0))continue;for(let a=0;a<z;a++)for(let b=0;b<z;b++){const j=(((y+m)*z+a)*W+(x+m)*z+b)*4;px[j]=px[j+1]=px[j+2]=0;}}out.push({data:px,width:W,height:W});};
+ const wt=new Float32Array(N*N),lab=new Float32Array(N*N);for(let i=0;i<K.length;i++)if(K[i]){wt[i]=1;lab[i]=K[i];}
+ let R=fit(lab,wt);draw(R);
+ for(let it=1;it<=4;it++){for(let i=0;i<K.length;i++)if(!K[i]){lab[i]=R[i]>0?1:-1;wt[i]=Math.min(1,Math.abs(R[i]))*.5;}R=fit(lab,wt);if(it===2||it===4)draw(R);}
+ return out;}
+async function readRestored(d,w,h,rest,read){for(const im of restoreQR(d,w,h,rest.pos,rest.ver)){const r=(await read(new ImageData(im.data,im.width,im.height),{formats:['QRCode'],tryHarder:true,maxNumberOfSymbols:1})).filter(x=>x.isValid);if(r.length)return r;}return [];}
 /* Worker：解析を別スレッドで行い、古いiPhoneでも画面が固まらないようにする */
 let wk=null,wkReady=null,wkSeq=0;const wkWait=new Map();
 function worker(){if(wkReady)return wkReady;
  wkReady=new Promise(res=>{try{
-  const src=$('#zxlib').textContent+';'+enhance.toString()+`;self.onmessage=async e=>{const d=e.data;if(d.init){ZXingWASM.prepareZXingModule({overrides:{wasmBinary:d.wasm},fireImmediately:true});try{await ZXingWASM.readBarcodes(new ImageData(2,2),{formats:['QRCode']})}catch(x){}postMessage({ready:1});return;}
-   try{const px=new Uint8ClampedArray(d.buf);if(d.enh)enhance(px,d.w,d.h,d.enh);const r=await ZXingWASM.readBarcodes(new ImageData(px,d.w,d.h),d.opt);postMessage({id:d.id,r:r.map(x=>({format:x.format,text:x.text,bytes:x.bytes,isValid:x.isValid,sequenceSize:x.sequenceSize,sequenceIndex:x.sequenceIndex,sequenceId:x.sequenceId,version:x.version,position:x.position}))});}catch(err){postMessage({id:d.id,err:String(err)})}};`;
+  const src=$('#zxlib').textContent+';'+enhance.toString()+restoreQR.toString()+readRestored.toString()+`;self.onmessage=async e=>{const d=e.data;if(d.init){ZXingWASM.prepareZXingModule({overrides:{wasmBinary:d.wasm},fireImmediately:true});try{await ZXingWASM.readBarcodes(new ImageData(2,2),{formats:['QRCode']})}catch(x){}postMessage({ready:1});return;}
+   try{const px=new Uint8ClampedArray(d.buf);if(d.enh)enhance(px,d.w,d.h,d.enh);const r=d.rest?await readRestored(px,d.w,d.h,d.rest,(i,o)=>ZXingWASM.readBarcodes(i,o)):await ZXingWASM.readBarcodes(new ImageData(px,d.w,d.h),d.opt);postMessage({id:d.id,r:r.map(x=>({format:x.format,text:x.text,bytes:x.bytes,isValid:x.isValid,sequenceSize:x.sequenceSize,sequenceIndex:x.sequenceIndex,sequenceId:x.sequenceId,version:x.version,position:x.position}))});}catch(err){postMessage({id:d.id,err:String(err)})}};`;
   wk=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
   const t=setTimeout(()=>{wk=null;res(false)},8000);
   wk.onmessage=e=>{const d=e.data;if(d.ready){clearTimeout(t);res(true);return;}const f=wkWait.get(d.id);if(f){wkWait.delete(d.id);f(d.r||[]);}};
   wk.onerror=()=>{clearTimeout(t);wk=null;res(false);for(const f of wkWait.values())f([]);wkWait.clear();};
   wk.postMessage({init:1,wasm:wasm().slice()});
  }catch{wk=null;res(false)}});return wkReady;}
-async function decodeFrame(img,opt,enh){if(await worker()&&wk)return new Promise(r=>{const id=++wkSeq;wkWait.set(id,r);wk.postMessage({id,buf:img.data.buffer,w:img.width,h:img.height,opt,enh},[img.data.buffer]);});if(enh)enhance(img.data,img.width,img.height,enh);return decodeSrc(img,opt);}
+async function decodeFrame(img,opt,enh,rest){if(await worker()&&wk)return new Promise(r=>{const id=++wkSeq;wkWait.set(id,r);wk.postMessage({id,buf:img.data.buffer,w:img.width,h:img.height,opt,enh,rest},[img.data.buffer]);});if(rest)return readRestored(img.data,img.width,img.height,rest,decodeSrc);if(enh)enhance(img.data,img.width,img.height,enh);return decodeSrc(img,opt);}
 /* QRの読み直し：見つかったが読めなかったQRを切り出し、拡大・補正してもう一度読む */
 const rc=document.createElement('canvas'),rx2=rc.getContext('2d',{willReadFrequently:true});
 const OPT_QR={formats:['QRCode'],tryHarder:true,tryRotate:false,tryInvert:false,maxNumberOfSymbols:20,returnErrors:true};
 function cropUp(src,x,y,w,h,k){x=Math.max(0,x);y=Math.max(0,y);w=Math.min(w,src.width-x);h=Math.min(h,src.height-y);k=Math.min(k,1300/Math.max(w,h));
  rc.width=Math.max(2,Math.round(w*k));rc.height=Math.max(2,Math.round(h*k));rx2.imageSmoothingEnabled=true;rx2.imageSmoothingQuality='high';rx2.drawImage(src,x,y,w,h,0,0,rc.width,rc.height);return rx2.getImageData(0,0,rc.width,rc.height);}
 function qrBox(r){const p=r.position,a=[p.topLeft,p.topRight,p.bottomLeft,p.bottomRight],X=a.map(q=>q.x),Y=a.map(q=>q.y),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x,h=Math.max(...Y)-y;
- return {x,y,w,h,mod:Math.hypot(p.topRight.x-p.topLeft.x,p.topRight.y-p.topLeft.y)/(17+4*(r.version|0||10))};}
+ return {x,y,w,h,pos:p,ver:r.version|0,mod:Math.hypot(p.topRight.x-p.topLeft.x,p.topRight.y-p.topLeft.y)/(17+4*(r.version|0||10))};}
 function badQRs(rs,W){const ok=rs.filter(r=>r.isValid).map(qrBox),out=[];
  const hit=(a,b)=>Math.abs(a.x+a.w/2-b.x-b.w/2)<Math.max(a.w,b.w)/2&&Math.abs(a.y+a.h/2-b.y-b.h/2)<Math.max(a.h,b.h)/2;
  for(const r of rs){if(r.isValid||r.format!=='QRCode')continue;const b=qrBox(r);if(b.w<40||b.h<40||b.w/b.h>1.7||b.h/b.w>1.7||b.w>W)continue;if(!ok.some(o=>hit(o,b))&&!out.some(o=>hit(o,b)))out.push(b);}return out;}
-async function reread(src,b,mode){const m=Math.max(b.w,b.h)*.1,im=cropUp(src,b.x-m,b.y-m,b.w+2*m,b.h+2*m,Math.min(6,Math.max(.5,8/b.mod)));
- const r=(await decodeFrame(im,{...OPT_QR,returnErrors:false,maxNumberOfSymbols:1},mode)).filter(x=>x.isValid&&x.format==='QRCode');
+async function reread(src,b,mode){const m=Math.max(b.w,b.h)*.1;let r=[];
+ if(b.ver>=2){const x0=Math.max(0,b.x-m),y0=Math.max(0,b.y-m),im=cropUp(src,x0,y0,b.w+2*m,b.h+2*m,Math.min(1,6/b.mod)),kx=im.width/Math.min(b.w+2*m,src.width-x0),ky=im.height/Math.min(b.h+2*m,src.height-y0),pos={};
+  for(const n of ['topLeft','topRight','bottomLeft','bottomRight'])pos[n]={x:(b.pos[n].x-x0)*kx,y:(b.pos[n].y-y0)*ky};r=(await decodeFrame(im,{},0,{pos,ver:b.ver})).filter(x=>x.isValid);}
+ if(!r.length){const im=cropUp(src,b.x-m,b.y-m,b.w+2*m,b.h+2*m,Math.min(6,Math.max(.5,8/b.mod)));r=(await decodeFrame(im,{...OPT_QR,returnErrors:false,maxNumberOfSymbols:1},mode)).filter(x=>x.isValid&&x.format==='QRCode');}
  const P=(x,y)=>({x,y});for(const x of r)x.position={topLeft:P(b.x,b.y),topRight:P(b.x+b.w,b.y),bottomLeft:P(b.x,b.y+b.h),bottomRight:P(b.x+b.w,b.y+b.h)};return r;}
 /* カメラ用：1コマにつき最大2個まで読み直す。補正の種類はコマごとに変える */
 let rrNo=0;const MODES=[2,0,3,1];
@@ -692,7 +785,7 @@ function handleQR(qrs){
   if(got>=e.n){const len=e.p.reduce((s,b)=>s+b.length,0),all=new Uint8Array(len);let o=0;for(const b of e.p){all.set(b,o);o+=b.length;}loadRx(decB(all),`連結QR ${e.n}枚`);}
   else{const left=[...Array(e.n).keys()].filter(i=>!e.p[i]).map(i=>CIRC[i]||String(i+1)).join(''),isNew=e.lastGot!==got;e.lastGot=got;
    if(isNew){sound('rx');show('warn',`QR ${got}/${e.n} 読取済`,`残り ${left}（左上から数えた順番）。1枚ずつ近づけて読んでください`,2600);}
-   last('warn',`連結QR ${got}/${e.n} 読取済　残り ${left}　※1枚ずつ近づけて読む／読めないときは「写真を撮って読取」で全体を撮影`);}}
+   last('warn',`連結QR ${got}/${e.n} 読取済　残り ${left}　※1枚ずつ近づけて読む／読めないときは「写真を撮って読む」で全体を撮影`);}}
  if(!plain.length)return;
  plain.sort((a,b)=>Math.abs(qy(a)-qy(b))>40?qy(a)-qy(b):qx(a)-qx(b));
  const ts=plain.map(textOf);const head=ts.find(t=>/^JAHIS/.test(t));
@@ -702,6 +795,7 @@ function handleQR(qrs){
  const n=rxBuf.parts.length,j=joinParts(rxBuf.parts);tryRx(j,n>1?`QR ${n}枚を結合`:'QR 1枚',true);if(cutOff(j))setTimeout(()=>show('warn',`QR ${n}枚`,'最後の行が途中で切れています。残りのQRも読んでください'),50);}
 /* 最後の行が途中で切れているか（JAHISの終端記号0x1Cや改行の有無には左右されない） */
 function cutOff(t){const ls=t.replace(/[\x00-\x1f\s]+$/,'').split(/\r?\n/);const f=(ls.pop()||'').split(',');const need={'101':4,'111':5,'201':10,'281':5}[f[0]];return !!need&&f.length<need;}
+function camHandle(r){if(!camLocked())handle(r);}
 function handle(results){const ok=results.filter(r=>r.isValid);const q=ok.filter(r=>r.format==='QRCode');if(q.length)handleQR(q);for(const r of ok)if(r.format!=='QRCode')judge(r.text);}
 
 let stream=null,busy=false,loop=0,frameNo=0;const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
@@ -710,7 +804,7 @@ let stream=null,busy=false,loop=0,frameNo=0;const cv=document.createElement('can
 function grab(v,crop,max){const w=v.videoWidth,h=v.videoHeight;let sx=0,sy=0,sw=w,sh=h;
  const el=v.getBoundingClientRect();
  if(el.width&&el.height){const sc=Math.max(el.width/w,el.height/h),ox=(w*sc-el.width)/2,oy=(h*sc-el.height)/2;
-  if(crop==='bar'){sx=(el.width*.06+ox)/sc;sy=(el.height*.2+oy)/sc;sw=el.width*.88/sc;sh=el.height*.6/sc;}
+  if(crop==='bar'){sx=(el.width*.06+ox)/sc;sy=(el.height*.12+oy)/sc;sw=el.width*.88/sc;sh=el.height*.7/sc;}
   else if(crop==='view'){sx=ox/sc;sy=oy/sc;sw=el.width/sc;sh=el.height/sc;}}
  const k=Math.min(1,max/Math.max(sw,sh)),cw=Math.max(2,Math.round(sw*k)),ch=Math.max(2,Math.round(sh*k));
  cv.width=cw;cv.height=ch;cx.drawImage(v,sx,sy,sw,sh,0,0,cw,ch);return cx.getImageData(0,0,cw,ch);}
@@ -732,19 +826,19 @@ async function startCam(){
  if(stream)return stopCam();
  unlock();worker();
  try{stream=await openStream();}
- catch(e){last('warn','カメラ映像を使えません。「写真を撮って読取」を使うか、設定でカメラを許可してください');return;}
- const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;aimMode(RX&&!RX.done);$('#camIdle').hidden=true;await v.play();$('#btnCam').textContent='カメラ停止';setupZoom();
+ catch(e){last('warn','カメラ映像を使えません。「写真で読む」を使うか、設定でカメラを許可してください');return;}
+ const v=$('#video');v.srcObject=stream;v.hidden=false;$('#aim').hidden=false;aimMode(RX&&!RX.done);$('#camIdle').hidden=true;await v.play();setupZoom();
  const tick=async()=>{if(!stream)return;let wait=60;
-  if(!busy&&!pvOpen&&v.videoWidth){busy=true;const t0=performance.now();frameNo++;
+  if(!busy&&!pvOpen&&!camLocked()&&v.videoWidth){busy=true;const t0=performance.now();frameNo++;
    try{const drug=RX&&!RX.done;aimMode(drug);
     /* 薬の照合中：白枠の範囲だけ・薬のバーコードだけを探す（5回に1回は次の処方箋QRも探す） */
-    if(drug&&frameNo%5)handle(await decodeFrame(grab(v,'bar',1100),{formats:FMT_DRUG,tryHarder:true,maxNumberOfSymbols:1}));
-    else {const im=grab(v,frameNo%2?'view':'full',1920);handle(drug?await decodeFrame(im,{...OPT_QR,returnErrors:false}):await decodeQRLive(im));}
+    if(drug&&frameNo%5)camHandle(await decodeFrame(grab(v,'bar',1100),{formats:FMT_DRUG,tryHarder:true,maxNumberOfSymbols:1}));
+    else {const im=grab(v,frameNo%2?'view':'full',1920);camHandle(drug?await decodeFrame(im,{...OPT_QR,returnErrors:false}):await decodeQRLive(im));}
    }catch{}
    busy=false;wait=Math.max(60,(performance.now()-t0)*.5);}
   loop=setTimeout(tick,wait);};
  tick();}
-function stopCam(){clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;$('#btnCam').textContent='カメラで連続読取';}
+function stopCam(){clearTimeout(loop);stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').hidden=true;$('#aim').hidden=true;$('#camIdle').hidden=false;}
 
 /* ========== 最終写真（監査完了後に撮影し、履歴に保存） ========== */
 const phKey=id=>'ph:'+id;
@@ -753,7 +847,7 @@ function toJpeg(src,w,h){const sc=Math.min(1,1600/Math.max(w,h)),c=document.crea
 function fileToJpeg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const d=toJpeg(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);res(d)};im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('画像を読めません'))};im.src=u;});}
 let phTarget=null,viewId=null;/* 写真を付ける履歴ID */
 async function attachPhoto(id,dataUrl){const r=LOG.find(x=>x.id===id);if(!r)return;const ok=await kvSet(phKey(id),dataUrl);if(!ok)return ask('写真を保存できませんでした',saveWhy(),false,'','',true);r.photo=stamp();await kvSet('log',LOG);
- if(RX&&RX.logId===id){$('#finImg').src=dataUrl;$('#finImg').hidden=false;$('#finShot').textContent='撮り直す';$('#finMsg').textContent=`最終写真を保存しました（${r.photo.slice(11)}）。次の処方箋QRを読んでください`;}
+ if(RX&&RX.logId===id){RX.next=true;$('#finImg').src=dataUrl;$('#finImg').hidden=false;$('#finShot').textContent='撮り直す';$('#finMsg').textContent=`最終写真を保存しました（${r.photo.slice(11)}）。次の処方箋QRを読んでください`;}
  toast('最終写真を保存しました');if($('#v-log').classList.contains('on'))renderLog();}
 /* 撮影画面：全体が見えるファインダー → シャッター → 確認して保存 */
 let pvStream=null,pvOwn=false,pvData=null,pvOpen=false;
@@ -791,8 +885,18 @@ const toCsv=()=>['日時,結果,患者,交付日,医療機関,処方薬,調剤�
  return r.lines.flatMap(l=>l.picks.length?l.picks.map(p=>[...h,l.rx,p.name,(KIND[p.kind]||'')+(p.note?'：'+p.note:'')+(p.ad?'：'+p.ad:''),p.gtin,p.lot,p.exp].map(q).join(',')):[[...h,l.rx,'','未照合','','',''].map(q).join(',')]).concat((r.ev||[]).map(e=>[...h,'',e.name,'NG:'+e.type,e.gtin,e.lot,e.exp].map(q).join(',')));})).join('\n');
 
 /* ========== イベント ========== */
-$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-current',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));$('#auditLines').style.display=b.dataset.v==='audit'?'':'none';if(b.dataset.v!=='audit')stopCam();if(b.dataset.v==='log')renderLog();};
+let camWas=false;
+function setView(v){if(view==='audit'&&v!=='audit'){camWas=!!stream;stopCam();}view=v;document.body.classList.toggle('aud',v==='audit');document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));headTx();scrollTo(0,0);if(v==='log')renderLog();if(v==='audit'&&camWas&&!stream){camWas=false;startCam();}}
+let menuOpen=false;
+$('#btnMenu').onclick=()=>{$('#btnStop').hidden=!stream;$('#btnReset').hidden=!RX||RX.done;$('#btnStop').parentElement.hidden=!stream&&(!RX||RX.done);menuOpen=true;$('#menu').showModal();$('#menu').scrollTop=0;};
+$('#menu').onclose=()=>{menuOpen=false;};
+$('#menu').addEventListener('click',e=>{if(e.target===$('#menu'))$('#menu').close();});
+$('#mnClose').onclick=()=>$('#menu').close();
+$('#btnStop').onclick=()=>{$('#menu').close();stopCam();};
+$('#btnBack').onclick=()=>setView('audit');
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#menu').close();setView(b.dataset.v);};
 $('#btnCam').onclick=startCam;
+$('#finNext').onclick=nextRx;
 $('#finShot').onclick=()=>{if(RX&&RX.logId)openPV(RX.logId)};
 $('#btnEnd').onclick=forceEnd;
 $('#pvShut').onclick=()=>{const v=$('#pvVid');if(!v.videoWidth)return;pvData=toJpeg(v,v.videoWidth,v.videoHeight);$('#pvImg').src=pvData;pvMode('shot');};
@@ -813,22 +917,26 @@ $('#sFx').onchange=e=>{SET.fx=e.target.checked;kvSet('snd',SET)};$('#sVo').oncha
 $('#tOk').onclick=()=>{unlock();sound('ok','オーケー')};$('#tNg').onclick=()=>{unlock();sound('ng','処方外です')};$('#tDone').onclick=()=>{unlock();sound('done','監査完了')};
 $('#btnPhoto').onclick=()=>$('#photoIn').click();
 $('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{last('warn','写真を解析しています…');const r=await decodePhoto(f);if(!r.some(x=>x.isValid))show('warn','読めません','近づけて、ピントと反射を確認して再撮影してください');handle(r);}catch(err){show('ng','エラー',String(err.message||err))}};
-$('#manForm').onsubmit=e=>{e.preventDefault();const v=$('#manIn').value.trim();if(!v)return;seen.clear();/^JAHIS/.test(v)?loadRx(v):judge(v);$('#manIn').value='';};
-$('#btnPaste').onclick=async()=>{const t=await ask('処方箋テキスト貼付','JAHIS形式のCSVテキスト（QRの中身）を貼り付けてください',true);if(t)loadRx(t);};
+$('#manForm').onsubmit=e=>{e.preventDefault();const v=$('#manIn').value.trim();if(!v)return;$('#menu').close();menuOpen=false;seen.clear();/^JAHIS/.test(v)?loadRx(v):judge(v);$('#manIn').value='';};
+$('#btnPaste').onclick=async()=>{$('#menu').close();const t=await ask('処方箋テキスト貼付','JAHIS形式のCSVテキスト（QRの中身）を貼り付けてください',true);if(t)loadRx(t);};
 const DEMO=`JAHIS10\n1,,1234567,13,サンプル内科クリニック\n5,,ミホン タロウ,見本 太郎\n11,,見本 花子,ミホン ハナコ\n12,2\n13,19600606\n51,${today()}\n101,1,1,,14\n111,1,1,,１日１回朝食後,1\n201,1,1,1,2,612170709,ノルバスク錠２．５ｍｇ,1,1,錠\n101,2,1,,7\n111,2,1,,１日３回毎食後,3\n201,2,1,1,7,1149019F1ZZZ,【般】ロキソプロフェンＮａ錠６０ｍｇ,3,1,錠\n101,3,1,,7\n111,3,1,,１日１回朝食後,1\n201,3,1,1,4,2329028F1023,パリエット錠１０ｍｇ,1,1,錠\n281,3,1,1,3,後発品変更不可,`;
-$('#btnDemo').onclick=()=>loadRx(DEMO);
-$('#lines').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b||!RX||RX.done)return;const l=RX.lines[+b.dataset.i],a=b.dataset.a;if(a==='chg'){const no=noStr(l);if(no){ask('規格変更できません',`${l.name}：${no}。`,false,'','',true);return;}l.chg=true;last('warn',`規格変更：${l.name} の代わりに使う薬を読んでください`);}else if(a==='unchg')l.chg=false;else l.picks.pop();seen.clear();render();};
-$('#btnReset').onclick=async()=>{if(!RX)return;const mid=!RX.done&&(RX.lines.some(l=>l.picks.length)||RX.ev.length);if(await ask('処方をクリア',mid?'途中までの照合は「中断」として履歴に残します。':'表示中の処方を消します。')){if(mid)await record('中断');RX=null;lastRxText='';qrSA.clear();rxBuf=null;kvSet('rx',null);render();}};
+$('#btnDemo').onclick=()=>{$('#menu').close();loadRx(DEMO);};
+$('#scr').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b||!RX)return;if(b.dataset.a==='open')return openLine(+b.dataset.i);if(b.dataset.a==='unchg'&&!RX.done){RX.lines[+b.dataset.i].chg=false;seen.clear();render();}};
+$('#dnBtn').onclick=()=>{dnOpen=!dnOpen;render();};
+$('#btnReset').onclick=async()=>{$('#menu').close();if(!RX)return;const mid=!RX.done&&(RX.lines.some(l=>l.picks.length)||RX.ev.length);if(await ask('処方をクリア',mid?'途中までの照合は「中断」として履歴に残します。':'表示中の処方を消します。')){if(mid)await record('中断');RX=null;lastRxText='';qrSA.clear();rxBuf=null;kvSet('rx',null);render();}};
+/* 採用品リストは試験中のため普段は隠す。版の表示を続けて5回押すと出し入れできる（この端末だけ）。取り込み済みなら常に出す */
+let aUI=false,vTap=[];function showAdoptUI(){$('#aSec').hidden=!(aUI||ADOPT);}
+$('#ver').onclick=()=>{const n=Date.now();vTap=vTap.filter(t=>n-t<3000).concat(n);if(vTap.length<5)return;vTap=[];if(ADOPT)return toast('採用品リストを取り込み済みです（マスタの一番下）');aUI=!aUI;kvSet('aUI',aUI);showAdoptUI();toast(aUI?'マスタの一番下に「採用品リスト」を表示しました':'「採用品リスト」を隠しました');};
 $('#aImport').onclick=()=>$('#aFile').click();
 $('#aFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const a=parseAdopt(decodeText(new Uint8Array(await f.arrayBuffer())));const old=ADOPT;ADOPT=a;
   if(!await kvSet('adopt',a)){ADOPT=old;indexAdopt();return ask('採用品リストを保存できませんでした',saveWhy(),false,'','',true);}
   indexAdopt();toast('採用品リストを取り込みました');}
  catch(err){ask('採用品リストを取り込めませんでした',err.message,false,'','',true);}};
-$('#aDel').onclick=async()=>{if(!await ask('採用品リストを削除','採用銘柄のチェックをやめて、元の動きに戻します。マスタや履歴は消えません。'))return;ADOPT=null;await kvSet('adopt',null);indexAdopt();toast('採用品リストを削除しました');};
+$('#aDel').onclick=async()=>{if(!await ask('採用品リストを削除','採用銘柄のチェックをやめて、元の動きに戻します。マスタや履歴は消えません。'))return;ADOPT=null;aUI=true;await kvSet('aUI',true);await kvSet('adopt',null);indexAdopt();toast('採用品リストを削除しました');};
 $('#mImport').onclick=()=>$('#mFile').click();
 $('#mFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#mResult').textContent='読み込み中…';
- try{const rows=parseCSV(decodeText(new Uint8Array(await f.arrayBuffer())));if(rows.length<1)throw Error('行がありません');if(/^'?H'?$/.test(rows[0][0])&&rows.some(r=>/^'?R2'?$/.test(r[0])))throw Error('レセコンの調剤実績のファイルです。下の「採用品リストを取り込む」から取り込んでください（マスタは変更していません）');pend=sniff(rows);showMap(pend,f.name);$('#mResult').textContent='';}catch(err){$('#mResult').textContent='読込失敗：'+err.message}};
+ try{const rows=parseCSV(decodeText(new Uint8Array(await f.arrayBuffer())));if(rows.length<1)throw Error('行がありません');if(/^'?H'?$/.test(rows[0][0])&&rows.some(r=>/^'?R2'?$/.test(r[0])))throw Error('マスタのファイルではありません（レセコンの調剤実績のようです）。マスタは変更していません');pend=sniff(rows);showMap(pend,f.name);$('#mResult').textContent='';}catch(err){$('#mResult').textContent='読込失敗：'+err.message}};
 $('#mMap').onclick=async e=>{const b=e.target.closest('button[data-go]');if(!b||!pend)return;const go=b.dataset.go;if(go==='no'){$('#mMap').hidden=true;pend=null;return;}
  const map={};for(const s of $('#mMap').querySelectorAll('select'))map[s.dataset.f]=+s.value;
  if(map.g0<0&&map.g1<0&&map.g2<0&&map.yj<0&&map.yk<0&&map.rc<0)return toast('GTINかコードの列を1つ以上割り当ててください');
@@ -858,11 +966,11 @@ $('#btnReg').onclick=async()=>{const p=pendReg;if(!p||!RX)return;
 /* ========== 起動：デモで「使用中」の状態を作る ========== */
 (async()=>{
  let m=null;try{const p=await kvGet('masterP');if(p)m=unpackM(p);}catch{}if(!m){const o=await kvGet('master');if(Array.isArray(o)&&o.length)m=o;}BASE=m&&m.length?m:SAMPLE;if(BASE!==SAMPLE)$('#mSave').textContent=`✓ 端末に保存されたマスタを読み込みました（${BASE.length.toLocaleString()}行）`;
- if(!idb)$('#mSave').textContent='⚠ この画面ではデータを保存できません（プライベートブラウズ等）。通常のタブかホーム画面のアプリで開いてください';USER=(await kvGet('user'))||[];EXU=(await kvGet('exu'))||{};ADOPT=(await kvGet('adopt'))||null;index();
+ if(!idb)$('#mSave').textContent='⚠ この画面ではデータを保存できません（プライベートブラウズ等）。通常のタブかホーム画面のアプリで開いてください';USER=(await kvGet('user'))||[];EXU=(await kvGet('exu'))||{};ADOPT=(await kvGet('adopt'))||null;aUI=!!(await kvGet('aUI'));index();showAdoptUI();
  LOG=(await kvGet('log'))||[];LOG.forEach((r,i)=>{if(!r.id)r.id=i+1;});Object.assign(SET,(await kvGet('snd'))||{});$('#sFx').checked=SET.fx;$('#sVo').checked=SET.voice;await prunePhotos();
  /* 前回の処方：監査の途中で5分以内に開き直したときだけ戻す（うっかり閉じた時の保険）。それ以外は空の状態から始め、途中の監査は「中断」として履歴へ */
  const saved=await kvGet('rx');
- if(saved&&saved.lines&&!saved.done&&saved.savedAt&&Date.now()-saved.savedAt<5*60*1000){RX=saved;RX.ev=RX.ev||[];RX.lines.forEach(l=>l.picks=(l.picks||[]).filter(p=>!p.ng));render();last('warn','前回の監査の続きを表示しています（不要なら「処方をクリア」）');}
+ if(saved&&saved.lines&&!saved.done&&saved.savedAt&&Date.now()-saved.savedAt<5*60*1000){RX=saved;RX.ev=RX.ev||[];RX.lines.forEach(l=>l.picks=(l.picks||[]).filter(p=>!p.ng));render();last('warn','前回の監査の続きを表示しています（不要ならメニューの「処方をクリア」）');}
  else{if(saved&&saved.lines&&!saved.done&&(saved.lines.some(l=>(l.picks||[]).length)||(saved.ev||[]).length)){RX=saved;RX.ev=RX.ev||[];await record('中断');}RX=null;kvSet('rx',null);render();}
  if(BASE===SAMPLE)$('#camNote').textContent='手入力で試す：パリエット '+SAMPLE[5].g+' ／ ラベプラゾール「JG」(変更不可でNG) '+SAMPLE[6].g+' ／ アムロジピン5mg(処方外) '+SAMPLE[3].g;
 })();
