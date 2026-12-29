@@ -70,7 +70,7 @@ body.aud.has #auditLines{flex:1 1 0}
 #dlg.sheet p{margin:0;font-size:15px}
 </style>
 <header><div class="wrap">
-  <div class="ttl"><h1 id="rxPatient">処方箋を読んでください</h1><p><span id="rxMeta">調剤監査スキャナ</span><small id="ver">ver 1.5</small></p></div>
+  <div class="ttl"><h1 id="rxPatient">処方箋を読んでください</h1><p><span id="rxMeta">調剤監査スキャナ</span><small id="ver">ver 1.5.3</small></p></div>
   <button type="button" id="btnMenu">メニュー</button><button type="button" id="btnBack" hidden>監査にもどる</button>
 </div></header>
 
@@ -326,7 +326,7 @@ async function dbRun(mode,fn){for(let n=0;n<3;n++){await dbp;
 async function kvGet(k){const r=await dbRun('readonly',s=>s.get(k));return r?r.v:mem[k];}
 async function kvSet(k,v){mem[k]=v;return !!(await dbRun('readwrite',s=>s.put(v,k)));}
 const saveWhy=()=>dbErr==='QuotaExceededError'?'iPhoneの空き容量が足りません。不要な写真やアプリを整理してください':`端末に保存できません。アプリを開き直すか、ホーム画面のアイコンから開いてください（${dbErr||'不明'}）`;
-const MF=['g','n','yj','yk','rc','hot','q','u','k'];
+const MF=['g','n','yj','yk','rc','hot','q','u','k','rc2'];
 const packM=a=>JSON.stringify(a.map(it=>MF.map(f=>it[f]??'')));
 const unpackM=s=>JSON.parse(s).map(r=>Object.fromEntries(MF.map((f,i)=>[f,f==='q'?+r[i]||0:r[i]])));
 async function saveMaster(){if(BASE===SAMPLE){await kvSet('masterP',null);return true;}
@@ -349,9 +349,9 @@ const SAMPLE=[
  ['04987901000024','ノルバスクOD錠2.5mg','2171022F3026','2171022F3026','620001100','',10,'錠'],
 ].map(a=>({g:a[0].slice(0,13)+gtinCheck(a[0].slice(0,13)),n:a[1],yj:a[2],yk:a[3],rc:a[4],hot:a[5],q:a[6],u:a[7],k:''}));
 let BASE=[],USER=[],M=[],IX={};
-function index(){M=BASE.concat(USER);IX={g:new Map(),yj:new Map(),yk:new Map(),rc:new Map(),hot:new Map(),name:new Map()};
+function index(){M=BASE.concat(USER);IX={g:new Map(),yj:new Map(),yk:new Map(),rc:new Map(),hot:new Map(),name:new Map(),rc2:new Map(),uni:null};
  const put=(m,k,it)=>{if(k&&(!m.has(k)||(it.yj||it.yk)&&!(m.get(k).yj||m.get(k).yk)))m.set(k,it)};
- for(const it of M){for(const f of ['yj','yk','rc'])put(IX[f],it[f],it);if(it.hot){put(IX.hot,it.hot,it);put(IX.hot,it.hot.slice(0,9),it);put(IX.hot,it.hot.slice(0,7),it);}}
+ for(const it of M){for(const f of ['yj','yk','rc'])put(IX[f],it[f],it);if(it.rc2&&it.rc2!==it.rc)put(IX.rc2,it.rc2,it);if(it.hot){put(IX.hot,it.hot,it);put(IX.hot,it.hot.slice(0,9),it);put(IX.hot,it.hot.slice(0,7),it);}}
  for(const it of M){if(!it.yj&&!it.yk){const h=(it.hot&&(IX.hot.get(it.hot)||IX.hot.get(it.hot.slice(0,9))))||(it.rc&&IX.rc.get(it.rc));if(h&&h!==it){it.yj=h.yj;it.yk=h.yk;it.rc=it.rc||h.rc;it.n=it.n||h.n;}}
   if(it.g)IX.g.set(it.g,it);if(it.n)IX.name.set(z2h(it.n).replace(/\s/g,''),it);}
  $('#mStat').textContent=`登録 ${M.length.toLocaleString()} 行（GTIN ${IX.g.size.toLocaleString()} 件）${BASE===SAMPLE?'　※いまはサンプル品目だけです（GTINは架空）。実データを取り込んでください':''}`;
@@ -391,7 +391,7 @@ const keyOf=it=>it.k||(it.yk||it.yj||'').slice(0,9);
 
 function parseCSV(t){const tab=!t.slice(0,2000).includes(',')&&t.slice(0,2000).includes('\t');const sep=tab?'\t':',';const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"'&&f==='')q=true;else if(c===sep){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()));}
 function decodeText(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^﻿/,'')}catch{return new TextDecoder('shift_jis').decode(buf)}}
-const FIELDS=[['g0','GTIN 調剤包装（PTPシート）'],['g1','GTIN 販売包装（箱）'],['g2','GTIN 元梱'],['n','販売名'],['yj','YJコード'],['yk','薬価基準収載医薬品コード'],['rc','レセ電コード'],['hot','HOTコード'],['k','照合キー（任意）']];
+const FIELDS=[['g0','GTIN 調剤包装（PTPシート）'],['g1','GTIN 販売包装（箱）'],['g2','GTIN 元梱'],['n','販売名'],['yj','YJコード'],['yk','薬価基準収載医薬品コード'],['rc','レセ電コード'],['rc2','レセ電コード（2）統一名'],['hot','HOTコード'],['k','照合キー（任意）']];
 const looksG=v=>/^(\(01\))?[0-2]\d{13}$/.test(v),looksYJ=v=>/^\d{4}[0-9A-Z]{8}$/.test(v)&&/[A-Z]/.test(v),looksRc=v=>/^6\d{8}$/.test(v),looksHot=v=>/^\d{13}$/.test(v)&&!/^4[59]/.test(v);
 function sniff(rows){
  const first=rows[0].map(x=>z2h(x).trim());const hasHead=!first.some(v=>looksG(v)||looksYJ(v)||looksRc(v));
@@ -405,19 +405,19 @@ function sniff(rows){
   else if(/GTIN|GS1|RSS|包装単位コード/i.test(h)){const u=unit(h);if(u>=0)take('g'+u,i);}
   else if(/YJ|個別医薬品/i.test(h))take('yj',i);
   else if(/薬価基準|厚生労働省|厚労省/.test(h)&&!/名|日/.test(h))take('yk',i);
-  else if(/レセ|電算|支払基金/.test(h)&&!/名/.test(h))take('rc',i);
+  else if(/レセ|電算|支払基金/.test(h)&&!/名/.test(h))take(('rc' in map)||/[（(]2[)）]$/.test(h)?'rc2':'rc',i);
   else if(/HOT|基準番号/i.test(h)&&!/HOT ?[79]|[７９]桁/i.test(h))take('hot',i);
   else if(/販売名|商品名|薬品名|品名|製品名/.test(h))take('n',i);
   else if(/照合キー/.test(h))take('k',i);});
  for(let i=0;i<nc;i++){if(used.has(i))continue;
   if(rate(i,looksG)>.7){const d=col(i).filter(looksG).map(v=>v.replace('(01)','')[0]);const c0=d.filter(x=>x==='0').length,c1=d.filter(x=>x==='1').length;take(c0>=c1&&c0>=d.length/3?'g0':c1>=d.length/3?'g1':'g2',i);continue;}
   if(rate(i,looksYJ)>.7){take('yk' in map?'yj':'yk',i);continue;}
-  if(rate(i,looksRc)>.7){take('rc',i);continue;}
+  if(rate(i,looksRc)>.7){take('rc' in map?'rc2':'rc',i);continue;}
   if(rate(i,looksHot)>.7){take('hot',i);continue;}}
  if(!('n' in map)){let best=-1,bs=0;for(let i=0;i<nc;i++){if(used.has(i))continue;const v=col(i);const s=v.filter(x=>/錠|ｍｇ|mg|カプセル|散|液|注/.test(x)).length/(v.length||1);if(s>bs){bs=s;best=i}}if(bs>.3)take('n',best);}
  return {head,data,map,nc,smp};}
 function build(p,map){const g=(r,i)=>i>=0?z2h(r[i]||'').trim():'';const out=[];
- for(const r of p.data){const b={n:map.n>=0?String(r[map.n]||'').trim():'',yj:g(r,map.yj),yk:g(r,map.yk),rc:g(r,map.rc),hot:g(r,map.hot),k:g(r,map.k),u:''};let any=false;
+ for(const r of p.data){const b={n:map.n>=0?String(r[map.n]||'').trim():'',yj:g(r,map.yj),yk:g(r,map.yk),rc:g(r,map.rc),rc2:g(r,map.rc2??-1),hot:g(r,map.hot),k:g(r,map.k),u:''};let any=false;
   for(const [gf,qf] of [['g0','q0'],['g1','q1'],['g2','']]){const v=normGtin(g(r,map[gf]??-1).replace('(01)',''));if(!v)continue;any=true;out.push({...b,g:v,q:+(g(r,map[qf]??-1).replace(/[^\d.]/g,''))||0});}
   if(!any&&(b.yj||b.yk||b.rc||b.hot))out.push({...b,g:'',q:0});}
  return out;}
@@ -452,6 +452,11 @@ function parseRx(text){
 function relink(l){Object.assign(l,resolveRx({...l,name:l.rawName??l.name}));if(!(l.rawName??l.name))l.name=l.ref&&l.ref.n?l.ref.n:`（名称なし）コード ${l.code}`;else l.name=l.rawName??l.name;l.nameFromMaster=!(l.rawName??'x')&&!!(l.ref&&l.ref.n);return l;}
 /* コードの種別欄が中身と食い違うQRがある（例：種別2＝レセ電なのに中身はYJコード）ので、コードの形を優先して判定する */
 function codeType(d){const c=d.code;if(/^\d{4}[0-9A-Z]{5}ZZZ$/.test(c))return 7;if(/^\d{7}[A-Z][0-9A-Z]\d{3}$/.test(c))return d.ct===3?3:4;if(/^6\d{8}$/.test(c))return 2;return d.ct;}
+/* 統一名（例：レバミピド100mg錠）の処方。コードがマスタで見つからないときは、「成分＋剤形」と「規格」が完全に一致する製品から照合キーを決める。
+   キーが1つに決まらないときは使わない。uni＝製品名でなく統一名で書かれた処方 */
+const uniOf=n=>{n=z2h(n||'').replace(/【般】|[\s　]|「[^」]*」|｢[^｣]*[｣」]/g,'').replace(/％/g,'%').toLowerCase();const st=[];const rem=n.replace(/(\d+(?:\.\d+)?)(mg|μg|µg|ug|g|%|単位|ml)/g,(m,a,b)=>{st.push(+a+b.replace(/µg|ug/,'μg'));return '';});return st.length&&rem?rem+'|'+st.join('/'):'';};
+function uniFind(n){if(!IX.uni){IX.uni=new Map();for(const it of M){const k=keyOf(it),u=k&&ing7(k)&&!it.user&&uniOf(it.n);if(!u)continue;const o=IX.uni.get(u),br=/「|｢/.test(it.n);if(!o)IX.uni.set(u,{key:k,it,gen:br});else{if(o.key!==k)o.key='';if(br)o.gen=true;}}}
+ const o=IX.uni.get(uniOf(n));return o&&o.key?o:null;}
 function resolveRx(d0){const d={...d0,ct:codeType(d0)},c=d.code;let it=null,key='',generic=false;
  if(d.ct===7){key=c.slice(0,9);generic=true;}
  else if(d.ct===4){it=IX.yj.get(c);key=it?keyOf(it):c.slice(0,9);}
@@ -459,7 +464,10 @@ function resolveRx(d0){const d={...d0,ct:codeType(d0)},c=d.code;let it=null,key=
  else if(d.ct===2){it=IX.rc.get(c);if(it)key=keyOf(it);}
  else if(d.ct===6){it=IX.hot.get(c)||IX.hot.get(c.slice(0,9))||IX.hot.get(c.slice(0,7));if(it)key=keyOf(it);}
  if(!it&&!key){it=IX.name.get(z2h(d.name).replace(/\s/g,''));if(it)key=keyOf(it);}
- return {key,ref:it,generic,unresolved:!key};}
+ let uni=false,byName=false;
+ if(!key&&d.ct===2){const u=IX.rc2.get(c);if(u&&keyOf(u)){key=keyOf(u);uni=true;if(!d.name)it={...u,n:u.n.replace(/「.*|｢.*/,''),yj:'',yk:key,rc:'',rc2:'',g:''};}}
+ if(!key&&d.name){const o=uniFind(d.name);if(o){key=o.key;byName=true;if(o.gen)uni=!/「|｢/.test(d.name);else it=o.it;}}
+ return {key,ref:it,generic,uni,byName,unresolved:!key};}
 
 /* ========== GS1 解析 ========== */
 const AIF={'01':14,'17':6,'11':6,'30':0,'10':0,'21':0,'37':0};
@@ -471,7 +479,7 @@ function parseGS1(raw){let s=String(raw).replace(/^\](C1|e0|d2|Q3|C0)/,'').repla
 
 /* ========== 監査状態（品目が合えばOK。全行OKで自動的に監査完了＋履歴保存） ========== */
 let RX=null,pendReg=null;const seen=new Map();
-const KIND={same:'処方と同一品',generic:'一般名処方の該当品',equiv:'同成分・同規格（銘柄変更）',form:'類似する別剤形（剤形変更）',exc:'一般名処方の該当品（目視確認）',excok:'一般名処方の該当品（確認済み）',str:'規格変更（目視確認）'};
+const KIND={same:'処方と同一品',generic:'一般名処方の該当品',equiv:'同成分・同規格（銘柄変更）',form:'類似する別剤形（剤形変更）',uni:'統一名の該当品',exc:'一般名処方の該当品（目視確認）',excok:'一般名処方の該当品（確認済み）',str:'規格変更（目視確認）'};
 const lineState=l=>l.picks.length?'ok':'pending';
 let dnOpen=false,shown='';
 const useTx=l=>`${l.usage||FORM[l.form]||''}　${fmtN(l.dose)}${l.unit}${[1,2,4].includes(l.form)?` × ${l.days}${l.form===2?'回':'日'}`:''}`;
@@ -497,7 +505,7 @@ function headTx(){const v=view!=='audit';$('#btnMenu').hidden=v;$('#btnBack').hi
  $('#rxMeta').textContent=!v&&RX?[RX.hosp,RX.date&&fmtD(RX.date).replace(/^\d{4}\/0?(\d+)\/0?(\d+)$/,'$1/$2 交付')].filter(Boolean).join('　'):'調剤監査スキャナ';}
 /* 薬をタップしたときの詳細 */
 async function openLine(i){const l=RX.lines[i];if(!l||asking)return;const ok=l.picks.length>0,live=!RX.done;let act='';asking=true;const d=$('#dlg');d.classList.add('sheet');
- const fl=[l.generic?'一般名処方':'',...l.sup.filter(x=>SUP[x.t]).map(x=>SUP[x.t]),l.unresolved?'マスタ未対応コード':''].filter(Boolean).join('・');
+ const fl=[l.generic?'一般名処方':'',...l.sup.filter(x=>SUP[x.t]).map(x=>SUP[x.t]),l.byName?'処方のコードがマスタにないため、薬品名で照合します':'',l.unresolved?'マスタ未対応コード':''].filter(Boolean).join('・');
  const pr=ask(l.name,'',false,'',`<p>${esc(useTx(l))}</p>${fl?`<p>${esc(fl)}</p>`:''}`+(ok?l.picks.map(p=>`<p style="color:var(--ok)"><b>✓ ${esc(p.name)}</b><br>${esc(KIND[p.kind]||'')}${p.note?'<br>'+esc(p.note):''}${p.ad?'<br>'+esc(p.ad):''}${p.lot?`<br>Lot ${esc(p.lot)}`:''}${p.exp?`　期限 ${esc(p.exp)}`:''}</p>`).join(''):'<p class="muted">まだ照合していません</p>')
   +(live&&ok?'<button type="button" class="act w" data-x="undo">この照合を取り消す</button>':'')+(live&&!ok&&!l.chg&&isTab(l.unit)?'<button type="button" class="act" data-x="chg">規格を変えて調剤する（半錠も可）</button>':''),true);
  $('#dlgBody').onclick=e=>{const b=e.target.closest('[data-x]');if(b){act=b.dataset.x;d.close();}};
@@ -544,28 +552,35 @@ const blockForm=l=>blockAll(l)||l.sup.some(s=>s.t===4||s.t===6||/剤形変更不
 const isTab=u=>/^(錠|T|カプセル|C|CAP)$/i.test(z2h(u||'').trim());
 const blockStr=l=>blockAll(l)||l.sup.some(s=>s.t===5||s.t===6||/含量.*変更不可|規格変更不可/.test(s.txt));
 function mgOf(n){const a=strengthOf(n);if(!a||a.includes('/')||/配合/.test(n))return null;const m=a.match(/^([\d.]+)(mg|μg|g)$/);return m&&+m[1]>0?+m[1]*({mg:1,'μg':.001,g:1000})[m[2]]:null;}
+/* 錠・カプセルか／徐放・腸溶などの特殊な錠剤か（名前か、コード8文字目のG・H・Nで判断）。特殊な錠剤は、割らない（整数錠の）規格変更だけ認める */
+const solid=n=>{n=z2h(n||'');return /錠|カプセル/.test(n)&&!/吸入|腟|膣|付着|テープ|貼付|注射|坐/.test(n);};
+const spLet=k=>(/^\d{4}[0-9A-Z]{3}([GHN])/.exec(k||'')||[])[1]||'';
+const special=(n,k)=>formOf(n)!=='A'||!!spLet(k);
 const lineNm=l=>mgOf(l.name)?l.name:(l.ref&&l.ref.n)||l.name;
 const sub=n=>{n=z2h(n||'');return /カプセル/.test(n)?'カプセル':/OD錠|口腔内崩壊|D錠|RM錠/.test(n)?'OD錠':'錠'};
 /* 1日の回数。読み取れない・食い違うときは0（1回量は表示しない） */
 function timesOf(l){if(l.form===2)return 1;if(l.uneven)return 0;const m=[...z2h(l.usage||'').matchAll(/1日\s*(\d+)\s*回|分\s*(\d+)/g)].map(x=>+(x[1]||x[2]));return m.length&&m[0]>0&&m.every(x=>x===m[0])?m[0]:0;}
 /* 規格変更できない処方なら理由を返す */
 function noStr(l){if(blockStr(l))return '処方箋に変更不可（または含量規格変更不可）の指示があります';
- if(!l.key||!ing7(l.key))return 'この処方のコードがマスタにないため、成分を確認できません';if(isExc(l.key))return '区分まで指定された一般名のため、対応していません';
- if(formOf(lineNm(l))!=='A')return '徐放錠・腸溶錠などは対応していません';if(!mgOf(lineNm(l)))return '配合錠など、規格を1つの数字で比べられない薬は対応していません';
+ if(!l.key||!ing7(l.key))return 'この処方のコードがマスタにないため、成分を確認できません';
+ if(!solid(lineNm(l)))return '錠剤・カプセル以外は対応していません';if(!mgOf(lineNm(l)))return '配合錠など、規格を1つの数字で比べられない薬は対応していません';
  if(!(l.dose>0)||!isTab(l.unit))return '錠・カプセルの処方だけ対応しています';return '';}
 function convStr(l,it){const no=noStr(l);if(no)return {why:no};const a=mgOf(lineNm(l)),b=mgOf(it.n);
- if(formOf(it.n)!=='A'||!b)return {why:'徐放錠・腸溶錠・配合錠などは対応していません'};
+ if(!solid(it.n)||!b)return {why:'錠剤・カプセル以外や、配合錠などは対応していません'};
+ const sr=special(lineNm(l),l.key),si=special(it.n,keyOf(it)),sp=sr||isExc(l.key);
+ if(sr!==si||spLet(l.key)!==spLet(keyOf(it)))return {why:'徐放錠・腸溶錠と普通錠など、錠剤の種類が処方と違います'};
  const s1=sub(lineNm(l)),s2=sub(it.n);if(s1!==s2&&blockForm(l))return {why:'剤形変更不可の指示があります'};
  const r=a/b,n=timesOf(l),r3=x=>Math.round(x*1000)/1000,day=l.dose*r,one=n?day/n:0,x=n?one:day;
  const near=(v,k)=>Math.abs(v*k-Math.round(v*k))<1e-6;if(!near(x,2)||!near(day,2))return {why:`${n?'1回':'1日'} ${r3(x)}${l.unit}になり、0.5錠きざみで調剤できません`};
- const half=!near(x,1)||!near(day,1);if(half&&s2==='カプセル')return {why:'カプセルは半分にできません'};
+ const half=!near(x,1)||!near(day,1);if(half&&s2==='カプセル')return {why:'カプセルは半分にできません'};if(half&&sp)return {why:'徐放錠・腸溶錠などは半分にできません'};
  const tot=[1,2,4].includes(l.form)?l.days:1;
- return {n,half,s1,s2,a:strengthOf(lineNm(l)),b:strengthOf(it.n),d0:r3(l.dose),d1:r3(day),o0:n?r3(l.dose/n):0,o1:n?r3(one):0,t0:r3(l.dose*tot),t1:r3(day*tot)};}
+ return {n,half,sp,s1,s2,a:strengthOf(lineNm(l)),b:strengthOf(it.n),d0:r3(l.dose),d1:r3(day),o0:n?r3(l.dose/n):0,o1:n?r3(one):0,t0:r3(l.dose*tot),t1:r3(day*tot)};}
 const strDiff=(l,it)=>{const a=mgOf(lineNm(l)),b=mgOf(it.n),i=ing7(keyOf(it));return !!i&&ing7(l.key)===i&&!!a&&!!b&&Math.abs(a-b)>1e-9;};
 async function askStr(it,c,p){const l=c.l,v=c.v,cur=RX;asking=true;sound('rx','錠数を確認してください');const u=l.unit,per=v.n?(l.form===2?'1回':'1回'):(l.form===2?'1回':'1日');
  const A=v.n?v.o0:v.d0,B=v.n?v.o1:v.d1;const dayTx=(d,t)=>l.form===2?`${l.days}回分　合計 ${fmtN(t)}${esc(u)}`:`1日 ${fmtN(d)}${esc(u)}${v.n?`（${v.n}回）`:''} × ${esc(l.days)}日　合計 ${fmtN(t)}${esc(u)}`;
  const pr=ask('規格変更の確認','',false,'',`<div class="cv"><small>処方：${esc(l.name)}</small><b>${per} ${esc(v.a)} × ${fmtN(A)}${esc(u)}</b><small>${dayTx(v.d0,v.t0)}</small></div><div style="text-align:center;font-size:20px;line-height:1">↓</div><div class="cv" style="border-color:var(--warn)"><small>読んだ薬：${esc(it.n)}</small><b class="to">${per} ${esc(v.b)} × ${fmtN(B)}${esc(u)}</b><small>${dayTx(v.d1,v.t1)}</small></div>`
   +(v.half?'<p class="half"><b>半錠があります。</b>割ってよい錠剤か（割線の有無、徐放錠・腸溶錠・フィルムコーティングなど）を確認してください。アプリでは判定できません。</p>':'')
+  +(v.sp?'<p class="half" style="border-color:var(--warn)"><b>徐放錠・腸溶錠などです。</b>効き目の長さや種類（1日1回用・2回用など）が処方と同じか確認してください。割ったり砕いたりはできません。</p>':'')
   +(v.n?'':`<p class="half"><b>1回量を計算できませんでした。</b>${l.uneven?'1回ごとに量が違う処方です。':''}用法を見て、1回量と半錠の有無を確認してください。</p>`)
   +(v.s1!==v.s2?`<p style="margin:0">剤形も変わります：${esc(v.s1)} → ${esc(v.s2)}</p>`:'')+'<p class="muted" style="margin:0">錠数は計算して表示しているだけです。実物の数は目で確認してください。</p>');
  $('#dlgOk').textContent='確認した・OKにする';$('#dlgNo').textContent='やめる';const ok=await pr;$('#dlgNo').textContent='キャンセル';asking=false;seen.set(p.gtin+(p.lot||''),Date.now());
@@ -587,6 +602,7 @@ function candidates(it){const ik=keyOf(it),out=[];const f=formOf(it.n),st=streng
  for(const l of RX.lines){
   if(l.picks.some(q=>q.kind==='str'&&(q.gtin===it.g||(IX.g.get(q.gtin)&&sameItem(IX.g.get(q.gtin),it))))){out.push({l,kind:'str',ok:true});continue;}
   if(l.ref&&sameItem(l.ref,it)){out.push({l,kind:'same',ok:true});continue;}
+  if(l.key&&l.key===ik&&l.uni){out.push({l,kind:'uni',ok:!blockAll(l)||[it,IX.yj.get(it.yj),IX.yj.get(it.yk)].some(x=>x&&(x.yk||'').slice(9,11)==='01'),why:'変更不可'});continue;}
   if(l.key&&l.key===ik){out.push({l,kind:l.generic?'generic':'equiv',ok:l.generic||!blockAll(l),why:'変更不可'});continue;}
   if(l.generic&&isExc(l.key)&&(it.yj||it.yk||'').slice(0,8)===l.key.slice(0,8)){const ls=strengthOf(l.name);if(ls&&st&&ls!==st)continue;
    const known=EXC[excKey(it,l)]||EXU[excKey(it,l)];out.push({l,kind:known?'excok':'exc',ok:true,confirm:!known});continue;}
@@ -594,7 +610,7 @@ function candidates(it){const ik=keyOf(it),out=[];const f=formOf(it.n),st=streng
   if(i7&&ing7(l.key)===i7&&f&&lf&&f===lf&&f!=='DS'&&st&&st===strengthOf(l.name)){
    const gen=l.generic||isGeneric(it.n);out.push({l,kind:'form',ok:gen&&!blockForm(l),why:gen?'剤形変更不可':'別剤形の先発品'});continue;}
   if(l.chg&&!l.picks.length&&strDiff(l,it)){const v=convStr(l,it);out.push({l,kind:'str',ok:!v.why,v,why:v.why});}}
- const rank={same:0,generic:1,equiv:1,excok:1,form:2,exc:3,str:4};return out.sort((a,b)=>rank[a.kind]-rank[b.kind]);}
+ const rank={same:0,uni:1,generic:1,equiv:1,excok:1,form:2,exc:3,str:4};return out.sort((a,b)=>rank[a.kind]-rank[b.kind]);}
 async function askExc(it,l,p){asking=true;const cur=RX;sound('ng','確認してください');
  const pr=ask('同じ区分の薬か確認してください','',false,'',`<dl class="dl"><dt>処方</dt><dd><b>${esc(l.name)}</b></dd><dt>読んだ薬</dt><dd><b>${esc(it.n)}</b></dd></dl><p style="margin:0">成分と規格は合っています。この一般名は、温感・非温感や効き目の長さなどの区分まで指定されていて、アプリでは判定できません。包装や添付文書で確認してください。</p><p class="muted" style="margin:0">OKにすると、この組合せは次回から自動でOKになります。</p>`);
  $('#dlgOk').textContent='確認した・OKにする';$('#dlgNo').textContent='違う薬';
@@ -643,17 +659,43 @@ const doneBtns=()=>[['最終写真を撮る',()=>openPV(RX.logId)],['写真を�
 function show(kind,big,small,ms){const v=$('#verdict');v.className='verdict show'+(/^QR /.test(big)?' mini':'');v.style.background=`color-mix(in srgb,var(--${kind}) 100%,transparent)`;$('#vBig').textContent=big;$('#vSmall').textContent=small;clearTimeout(show.h);show.h=setTimeout(()=>v.className='verdict',ms||(kind==='ok'?900:2200));}
 function last(kind,msg){const e=$('#lastScan');e.className='lastscan '+kind;e.textContent=stamp().slice(11)+'　'+msg;}
 /* ========== 音（OK・NG・完了で別の音。iPhoneの消音スイッチ対策込み） ========== */
+/* iPhoneは、アプリの切り替え・画面ロック・着信などの後に Web Audio が「再生中」のまま無音になることがある。
+   そのため音はあらかじめWAVにして <audio> で鳴らし（主）、鳴らなければ Web Audio を作り直して鳴らす（予備）。戻ってきたら次のタップで両方作り直す */
 let ac=null;const SET={fx:true,voice:false};
-try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
-function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}}if(ac&&ac.state!=='running'){try{ac.resume()}catch{}}return ac;}
-function unlock(){const a=audio();if(!a||unlock.done)return;try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);unlock.done=true;}catch{}try{if(SET.voice&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}}catch{}}
-document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac)try{ac.resume()}catch{}});
-function tone(seq,type,vol){const a=audio();if(!a)return;let t=a.currentTime+.02;for(const [f,d] of seq){if(f){const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.setValueAtTime(vol,t+d-.03);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02);}t+=d+.02;}}
-const SND={
- ok:()=>tone([[1046.5,.08],[1568,.18]],'sine',.55),               /* ピポッ（高い2音・上がる） */
- ng:()=>tone([[155,.5]],'square',.28),                            /* ブーッ（低い濁った音を1回） */
- done:()=>tone([[1046.5,.11],[1318.5,.11],[1568,.11],[2093,.4]],'sine',.55), /* ピロリロリーン（4音） */
- rx:()=>tone([[880,.07],[1174.7,.12]],'triangle',.45)};             /* 処方箋読込 */
+const SEQ={
+ ok:[[[1046.5,.08],[1568,.18]],'sine',.55],                    /* ピポッ（高い2音・上がる） */
+ ng:[[[155,.5]],'square',.28],                                 /* ブーッ（低い濁った音を1回） */
+ done:[[[1046.5,.11],[1318.5,.11],[1568,.11],[2093,.4]],'sine',.55], /* ピロリロリーン（4音） */
+ rx:[[[880,.07],[1174.7,.12]],'triangle',.45]};                /* 処方箋読込 */
+function session(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch{}}
+session();
+function wav([seq,type,vol]){const R=22050,gap=.02,N=Math.ceil((seq.reduce((t,[,d])=>t+d+gap,0)+.05)*R),b=new DataView(new ArrayBuffer(44+N*2)),w=(o,t)=>{for(let i=0;i<t.length;i++)b.setUint8(o+i,t.charCodeAt(i));};
+ w(0,'RIFF');b.setUint32(4,36+N*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,R,true);b.setUint32(28,R*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,N*2,true);
+ let t0=0;for(const [f,d] of seq){const s0=Math.round(t0*R),n=Math.round(d*R);for(let i=0;i<n;i++){const t=i/R,p=(f*t)%1,x=type==='sine'?Math.sin(2*Math.PI*p):type==='square'?(p<.5?1:-1):4*Math.abs(p-.5)-1,e=Math.min(1,t/.01,(d-t)/.03);b.setInt16(44+(s0+i)*2,Math.max(-1,Math.min(1,x*e*vol))*32767,true);}t0+=d+gap;}
+ return URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'}));}
+let EL={},elReady=false,stale=false;const WAVS={};
+/* 画面を触ったとき：<audio> を無音で一度鳴らして使えるようにし、Web Audio も起こす */
+function unlock(){session();if(stale){stale=false;elReady=false;if(ac){try{ac.close()}catch{}ac=null;}}
+ if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}
+ if(ac&&ac.state!=='running')try{ac.resume().catch(()=>{})}catch{}
+ if(elReady)return;elReady=true;
+ for(const k in SEQ){const a=new Audio(WAVS[k]||(WAVS[k]=wav(SEQ[k])));a.preload='auto';a.setAttribute('playsinline','');EL[k]=a;a.muted=true;a._prime=true;
+  const fin=ok=>{a.pause();try{a.currentTime=0}catch{}a.muted=false;a._prime=false;if(!ok)elReady=false;if(a._want){a._want=false;play(k);}};
+  try{a.play().then(()=>fin(true),()=>fin(false));}catch{fin(false);}}}
+for(const ev of ['touchend','pointerup','click','keydown'])document.addEventListener(ev,unlock,{passive:true,capture:true});
+/* 別のアプリや画面ロックから戻ったら、次のタップで作り直す */
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stale=true;});addEventListener('pageshow',e=>{if(e.persisted)stale=true;});
+function play(k){session();const a=EL[k];if(!a)return tone(k);if(a._prime){a._want=true;return;}
+ const n=a._n=(a._n||0)+1;let done=false;const fail=()=>{if(done||a._n!==n)return;done=true;a.pause();elReady=false;tone(k);};
+ try{a.muted=false;a.currentTime=0;const p=a.play();if(p)p.catch(fail);}catch{return fail();}
+ setTimeout(()=>{if(!done&&a._n===n&&a.currentTime===0)fail();else done=true;},350);}
+/* 予備：Web Audio。時計が進んでいなければ壊れているとみなして作り直す */
+let warnT=0;
+function tone(k){const [seq,type,vol]=SEQ[k];try{if(!ac||ac.state==='closed'||ac.state==='interrupted'){try{ac&&ac.close()}catch{}ac=new (window.AudioContext||window.webkitAudioContext)();}if(ac.state!=='running')ac.resume().catch(()=>{});}catch{return noSound();}
+ const a=ac,c0=a.currentTime;let t=c0+.02;for(const [f,d] of seq){const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.setValueAtTime(vol,t+d-.03);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02);t+=d+.02;}
+ setTimeout(()=>{if(a.currentTime===c0){stale=true;noSound();}},400);}
+function noSound(){if(Date.now()-warnT<20000)return;warnT=Date.now();toast('音が止まっています。画面を1回タップしてください');}
+const SND={ok:()=>play('ok'),ng:()=>play('ng'),done:()=>play('done'),rx:()=>play('rx')};
 function sound(kind,say){if(SET.fx)SND[kind]?.();try{navigator.vibrate&&navigator.vibrate(kind==='ng'?300:60)}catch{}
  if(SET.voice&&say&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(say);u.lang='ja-JP';u.rate=1.15;setTimeout(()=>speechSynthesis.speak(u),kind==='ng'?550:250);}catch{}}}
 
@@ -913,7 +955,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='phShare'){const im
  if(e.target.id==='phRe'&&viewId){$('#dlg').close();openPV(viewId);}
  if(e.target.id==='phAdd'&&viewId){$('#dlg').close();phTarget=viewId;$('#finPick').click();}});
 $('#phDays').onchange=async e=>{await kvSet('phDays',+e.target.value);await prunePhotos();renderLog();toast('保存期間を変更しました')};
-$('#sFx').onchange=e=>{SET.fx=e.target.checked;kvSet('snd',SET)};$('#sVo').onchange=e=>{SET.voice=e.target.checked;kvSet('snd',SET);unlock.done=false;unlock()};
+$('#sFx').onchange=e=>{SET.fx=e.target.checked;kvSet('snd',SET)};$('#sVo').onchange=e=>{SET.voice=e.target.checked;kvSet('snd',SET);unlock();if(SET.voice)try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch{}};
 $('#tOk').onclick=()=>{unlock();sound('ok','オーケー')};$('#tNg').onclick=()=>{unlock();sound('ng','処方外です')};$('#tDone').onclick=()=>{unlock();sound('done','監査完了')};
 $('#btnPhoto').onclick=()=>$('#photoIn').click();
 $('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{last('warn','写真を解析しています…');const r=await decodePhoto(f);if(!r.some(x=>x.isValid))show('warn','読めません','近づけて、ピントと反射を確認して再撮影してください');handle(r);}catch(err){show('ng','エラー',String(err.message||err))}};
