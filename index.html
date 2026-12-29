@@ -70,7 +70,7 @@ body.aud.has #auditLines{flex:1 1 0}
 #dlg.sheet p{margin:0;font-size:15px}
 </style>
 <header><div class="wrap">
-  <div class="ttl"><h1 id="rxPatient">処方箋を読んでください</h1><p><span id="rxMeta">調剤監査スキャナ</span><small id="ver">ver 1.5.3</small></p></div>
+  <div class="ttl"><h1 id="rxPatient">処方箋を読んでください</h1><p><span id="rxMeta">調剤監査スキャナ</span><small id="ver">ver 1.5.4</small></p></div>
   <button type="button" id="btnMenu">メニュー</button><button type="button" id="btnBack" hidden>監査にもどる</button>
 </div></header>
 
@@ -454,7 +454,9 @@ function relink(l){Object.assign(l,resolveRx({...l,name:l.rawName??l.name}));if(
 function codeType(d){const c=d.code;if(/^\d{4}[0-9A-Z]{5}ZZZ$/.test(c))return 7;if(/^\d{7}[A-Z][0-9A-Z]\d{3}$/.test(c))return d.ct===3?3:4;if(/^6\d{8}$/.test(c))return 2;return d.ct;}
 /* 統一名（例：レバミピド100mg錠）の処方。コードがマスタで見つからないときは、「成分＋剤形」と「規格」が完全に一致する製品から照合キーを決める。
    キーが1つに決まらないときは使わない。uni＝製品名でなく統一名で書かれた処方 */
-const uniOf=n=>{n=z2h(n||'').replace(/【般】|[\s　]|「[^」]*」|｢[^｣]*[｣」]/g,'').replace(/％/g,'%').toLowerCase();const st=[];const rem=n.replace(/(\d+(?:\.\d+)?)(mg|μg|µg|ug|g|%|単位|ml)/g,(m,a,b)=>{st.push(+a+b.replace(/µg|ug/,'μg'));return '';});return st.length&&rem?rem+'|'+st.join('/'):'';};
+const uniOf=n=>{n=z2h(n||'').replace(/【般】|[\s　]|「[^」]*」|｢[^｣]*[｣」]/g,'').replace(/％/g,'%').toLowerCase()
+  /* 書き方だけの違いをそろえる（徐放の種類・塩・温感などの区別は残す） */
+  .replace(/[（(][^（）()]*として[)）]/g,'').replace(/口腔内崩壊錠/g,'od錠').replace(/・od錠/g,'od錠').replace(/ナトリウム/g,'na').replace(/カリウム/g,'k').replace(/カルシウム/g,'ca').replace(/ドライシロップ|シロップ用/g,'ds').replace(/経口液/g,'内用液');const st=[];const rem=n.replace(/(\d+(?:\.\d+)?)(mg|μg|µg|ug|g|%|単位|ml)/g,(m,a,b)=>{const g={g:1e3,mg:1,'μg':1e-3,'µg':1e-3,ug:1e-3}[b],t=g?+(a*g).toPrecision(6)+'mg':+a+b;if(!st.includes(t))st.push(t);return '';});return st.length&&rem?rem+'|'+st.join('/'):'';};
 function uniFind(n){if(!IX.uni){IX.uni=new Map();for(const it of M){const k=keyOf(it),u=k&&ing7(k)&&!it.user&&uniOf(it.n);if(!u)continue;const o=IX.uni.get(u),br=/「|｢/.test(it.n);if(!o)IX.uni.set(u,{key:k,it,gen:br});else{if(o.key!==k)o.key='';if(br)o.gen=true;}}}
  const o=IX.uni.get(uniOf(n));return o&&o.key?o:null;}
 function resolveRx(d0){const d={...d0,ct:codeType(d0)},c=d.code;let it=null,key='',generic=false;
